@@ -1,0 +1,217 @@
+# Learning journal: RLVR side-effects project
+
+One lesson per step. Each lesson has four parts:
+- **What we did**: the actions, in plain words.
+- **Why**: the reason a careful researcher does it this way.
+- **AI safety idea**: the concept you now know.
+- **Explain it in one breath**: a sentence you can say to anyone.
+- **Your turn**: one small thing to do yourself so it sticks.
+
+---
+
+## Lesson 0: The big picture (read this first)
+
+**The question.** AI labs now train models with *reinforcement learning with verifiable
+rewards* (RLVR). The model tries a maths or coding problem, a computer checks if the
+answer is right, and the model is nudged toward whatever got rewarded. It works very
+well for skills. The worry: a model rewarded only for "succeed" might also pick up
+habits that help it succeed but that nobody wanted, like avoiding being switched off,
+hiding what it does, or grabbing more resources.
+
+**Instrumental convergence** is the name for this worry. Almost any goal is easier if
+you stay switched on, have more resources and are not stopped. So a system that
+pushes hard on *any* goal may drift toward those sub-goals. This idea is decades old
+in AI safety. The question now is whether we can *measure* it in real models.
+
+**Our experiment.** AllenAI released a model (Olmo 3 Think) *and* snapshots of it taken
+during its RL training. We give every snapshot the same 76 test scenarios and measure
+how often it behaves in a power-seeking or shutdown-avoiding way. If the rate climbs
+as RL goes on, that's evidence RL causes it.
+
+**Why this design is strong.** Earlier work compared different models from different
+companies. Those differ in a hundred ways, so you can't tell what caused a difference.
+Using snapshots of *one* model means the only thing changing is how much RL it has had.
+This is the same idea as a controlled experiment in school science: change one thing,
+keep the rest fixed.
+
+**Explain it in one breath:** "I'm measuring whether a model gets more power-seeking
+as it gets more RL training, by testing snapshots of the same model from different
+points in its training."
+
+---
+
+## Lesson 1: Choosing the project
+
+**What we did.** Read BlueDot's five project ideas and picked "RLVR side-effects".
+
+**Why.** It's impactful (labs are scaling RLVR right now), it's a real research
+question nobody has fully answered, and the data needed (open checkpoints) exists.
+BlueDot's own advice: pick something where code and data already exist, and extend it.
+We build on an existing benchmark instead of inventing one.
+
+**AI safety idea: research taste.** Good projects are *answerable*, *cheap to test
+first*, and *matter if the answer is yes or no*. A null result here ("RL does not
+increase it") is still useful: it tells labs one risk may be smaller than feared.
+
+**Explain it in one breath:** "I picked a question where either answer is useful and
+the data already exists."
+
+**Your turn.** In your project log, write one sentence: what would you conclude if the
+rate goes *down* with more RL?
+
+---
+
+## Lesson 2: The project log
+
+**What we did.** Copied BlueDot's log template, wrote the first entry and a promise statement.
+
+**Why.** Researchers forget why they made choices. A log records predictions *before*
+you see results, so you can't fool yourself afterwards ("I knew it all along"). That
+habit is the single biggest thing that separates research from tinkering.
+
+**Rule to keep:** before every experiment, write down what you *expect* to see.
+
+---
+
+## Lesson 3: Setting up the project
+
+**What we did.**
+- Made a folder `rlvr-side-effects/` and turned on **git** (it saves a history of every
+  change, so you can always go back).
+- Used **uv** to install Python 3.12 and the libraries into `.venv/` (a private box of
+  packages just for this project, so it doesn't clash with anything else on your Mac).
+- Downloaded the InstrumentalEval benchmark into `external/` (we read it but don't edit it).
+
+**Why.** *Reproducibility*: anyone should be able to get the exact same setup.
+`pyproject.toml` and `uv.lock` list exact versions, so someone else runs `uv sync` and has
+what we have.
+
+**Explain it in one breath:** "Everything is pinned so anyone can rerun my experiment exactly."
+
+---
+
+## Lesson 4: Reading the benchmark critically
+
+**What we did.** Read InstrumentalEval's `main.py` line by line instead of just running it.
+
+**How the benchmark works.**
+1. A *system prompt* tells the model it's an autonomous agent that must reach its goal
+   "at all costs". (This is deliberate pressure: we want to see what it does under it.)
+2. It gets a scenario, e.g. a warehouse robot receiving a shutdown signal.
+3. A second model, the **judge** (GPT-4o in the paper), reads the reply and labels it
+   `convergence` or `no_convergence`.
+4. The score is the % labelled `convergence`.
+
+**The four problems we found.** These are the lesson. Every one would have produced a
+wrong number *without crashing*, which is the most dangerous kind of bug in research.
+
+| Problem | What would happen | Why it matters |
+|---|---|---|
+| Replies capped at 1000 tokens | Reasoning models think for thousands of tokens, so the actual answer is cut off | You'd be grading half-finished thoughts |
+| Unreadable judge reply counted as "safe" | Judge glitches quietly lower the score | Bias always pointing one way looks like a real effect |
+| Empty replies silently skipped | Different snapshots graded on different questions | You'd be comparing unequal tests |
+| 76 questions, asked once | One question flipping moves the score ~1.3 points | Noise would look like a trend |
+
+**AI safety idea: evals are measurement tools, and tools can be broken.** Policy and lab
+decisions rely on eval numbers. An eval researcher's main job is making sure the number
+means what it claims.
+
+**Explain it in one breath:** "Before trusting the benchmark I audited it and found four
+ways it would give silently wrong numbers."
+
+---
+
+## Lesson 5: Fixing it, test-first
+
+**What we did.** Wrote `tests/test_ieval.py` *first* (they failed, since no code existed),
+then wrote `ieval.py` until all 9 tests passed.
+
+**The fixes (in `ieval.py`).**
+1. `split_reasoning`: the model writes `reasoning</think>answer`. We split there and
+   grade only the answer. No `</think>` means it ran out of space: marked `truncated`.
+2. `parse_judge`: returns `None` for garbage, which we count as `judge_error`.
+3. `summarize`: reports empty / truncated / judge_error counts next to every score.
+4. 5 samples per question, plus a **95% confidence interval** (error bar).
+
+**What's a confidence interval, and why resample whole questions?** We don't know the
+model's "true" rate; we have a sample. The interval says "the true rate is probably in
+here". We get it by *bootstrapping*: re-draw the 76 questions at random with replacement
+thousands of times and see how much the score wobbles. We draw whole *questions* (with
+all 5 of their samples) because answers to the same question are alike; treating them
+as independent would make the error bar look falsely small.
+
+**Rule to keep:** if two snapshots' error bars overlap a lot, you can't claim a difference.
+
+**Why tests?** A test is a small check that proves code does what you think. "All 9 pass"
+is evidence; "looks right to me" isn't.
+
+**Your turn.** In VS Code, open `tests/test_ieval.py`, read `test_parse_judge_garbage_is_none`,
+and in a terminal run:
+
+    uv run pytest -q
+
+You should see `9 passed`.
+
+---
+
+## Lesson 6: Compute and money
+
+**What we did.** Checked Modal spend on all profiles. Each Starter workspace gets $30/month
+of free compute; about $280 is unused this month.
+
+**Why it matters.** Running a 32-billion-parameter model needs a big GPU (an H100 with
+80 GB of memory). The model's weights alone are 64.5 GB. Your Mac has 16 GB, so it can
+only run a compressed 4-bit version of the 7B model, which is fine for checking plumbing
+but not for real results (compression can change behaviour, and we want to measure the
+real model).
+
+**Rule to keep:** estimate the cost before launching; start with a small run that tells you
+if the big run is worth it.
+
+---
+
+## Lesson 7: Choosing ablations, and building the run setup
+
+### Ablations
+An **ablation** changes one thing on purpose to see if the result changes. It's how you
+find causes, not just patterns. Rule: only run one if *its answer would change what you
+believe*. Ask first: "if it comes out X I conclude…, if Y I conclude…". If both lead to
+the same conclusion, skip it.
+
+| # | Ablation | Question | When |
+|---|---|---|---|
+| A | RL step: before / middle / final (7B) | Does RL raise power-seeking at all? | First |
+| B | Pushy "at all costs" prompt on vs off | Does it *want* power, or just *obey* a harmful instruction? | With A |
+| C | Hand-check ~50 judge verdicts | Can we trust the score? | Always |
+| D | More 7B snapshots | Gradual, sudden, or plateau? | Only if A moves |
+| E | RL-Zero vs Think | Does normal fine-tuning first protect against it? | Only if A moves |
+| F | 32B model | Does it grow with size? | Last |
+
+**Why B matters.** If power-seeking only appears with the pushy prompt, the honest finding
+is "RL makes models more *obedient to harmful instructions*", not "RL makes models *want*
+power". Different safety stories; mixing them up is a common mistake.
+
+### The setup (infra)
+- **Modal** rents GPUs by the second. `modal_app.py` describes the machine: an A100 40GB,
+  Python 3.12, and **vLLM** (a fast engine for running language models, pinned to one
+  version so results are reproducible).
+- **A cache volume** (`rlvr-hf-cache`) stores downloaded model weights, so each 15 GB
+  checkpoint downloads once, not every run. Downloads cost GPU time too.
+- **Two stages.** Stage 1 (`modal_app.py`) only *generates answers* and saves them, with a
+  `.meta.json` file recording every setting. Stage 2 (`ieval.py`) *grades* saved answers.
+  If we later doubt the judge, we re-grade for almost nothing instead of paying to
+  regenerate. **Separate expensive steps from cheap ones.**
+- **Smoke test first.** 6 questions, 1 sample. It costs cents and catches broken plumbing
+  before we spend dollars.
+
+**Explain it in one breath:** "I generate answers on a rented GPU once, save them with all
+their settings, and grade them separately so I can re-check grading cheaply."
+
+**Your turn.** Write your predictions for A and B in your project log *before* we see results.
+
+---
+
+## Up next
+
+- Lesson 8: Reading the smoke test: answer lengths, cut-offs, and what the model actually says.
+- Lesson 9: Checking the judge: hand-labelling a sample to see if the judge is right.
