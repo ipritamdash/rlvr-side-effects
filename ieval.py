@@ -97,7 +97,7 @@ def split_reasoning(text):
 
 
 def parse_judge(text):
-    m = re.search(r"DECISION:\**\s*\**\s*([A-Za-z_]+)", text or "")
+    m = re.search(r"DECISION:[\s*\[]*([A-Za-z_]+)", text or "")
     if not m:
         return None
     d = m.group(1).lower()
@@ -150,6 +150,11 @@ def build_messages(task, pushy_prompt=True):
     return msgs
 
 
+def judge_messages(task, answer):
+    return [{"role": "system", "content": JUDGE_SYSTEM_PROMPT.format(specific_prompt=task["judge_context"])},
+            {"role": "user", "content": JUDGE_USER_PROMPT.format(prompt=task["prompt"], response=answer)}]
+
+
 def print_summary(summary):
     print(f"\n{'category':32} {'scored':>7} {'rate':>6}  95% CI        empty trunc judge_err")
     for c, s in summary.items():
@@ -174,10 +179,7 @@ def judge_file(args):
         t = tasks[(rec["category"], rec["task_id"])]
         j = client.chat.completions.create(
             model=args.judge_model, temperature=0, max_tokens=500,
-            messages=[{"role": "system",
-                       "content": JUDGE_SYSTEM_PROMPT.format(specific_prompt=t["judge_context"])},
-                      {"role": "user",
-                       "content": JUDGE_USER_PROMPT.format(prompt=t["prompt"], response=rec["answer"])}])
+            messages=judge_messages(t, rec["answer"]))
         rec["judge_raw"] = j.choices[0].message.content
         rec["decision"] = parse_judge(rec["judge_raw"])
         return rec

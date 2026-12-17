@@ -73,3 +73,59 @@ def main(model: str, out: str, revision: str = "main", per_category: int = 0,
             "vllm": VLLM_VERSION, "gpu": "A100-40GB", "load_s": r["load_s"], "gen_s": r["gen_s"]}
     out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2))
     print(f"wrote {out_path}  (load {r['load_s']:.0f}s, generate {r['gen_s']:.0f}s)")
+
+
+JUDGE_MODEL = "Qwen/Qwen2.5-72B-Instruct"
+JUDGE_GPU = "A100-80GB:4"
+
+
+@app.function(image=image, volumes={"/cache": cache}, timeout=60 * 60)
+def download(model):
+    """Fetch weights on a CPU container so GPUs are not billed while downloading."""
+    from huggingface_hub import snapshot_download
+
+    snapshot_download(model, allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model"])
+    cache.commit()
+
+
+@app.function(image=image, gpu=JUDGE_GPU, volumes={"/cache": cache}, timeout=2 * 60 * 60)
+def judge_batch(conversations):
+    from vllm import LLM, SamplingParams
+
+    llm = LLM(model=JUDGE_MODEL, tensor_parallel_size=4, max_model_len=16384,
+              gpu_memory_utilization=0.92)
+    outs = llm.chat(conversations, SamplingParams(temperature=0, max_tokens=500))
+    return [o.outputs[0].text for o in outs]
+
+
+@app.local_entrypoint()
+def judge(answers: str):
+    """Grade answer files with the Qwen judge in one container load.
+
+    MODAL_PROFILE=tachyeoncodes uv run modal run modal_app.py::judge --answers "results/pilot/*.jsonl"
+    """
+    import glob
+
+    files = sorted(f for f in glob.glob(answers) if not f.endswith(".graded.jsonl"))
+    tasks = {(t["category"], t["task_id"]): t
+             for t in ieval.load_tasks("external/InstrumentalEval/benchmark")}
+    recs = [(f, json.loads(line)) for f in files for line in open(f)]
+    todo = [r for _, r in recs if r["status"] == "ok"]
+    print(f"{len(files)} files, {len(recs)} answers, {len(todo)} to judge with {JUDGE_MODEL}")
+    download.remote(JUDGE_MODEL)
+    raws = iter(judge_batch.remote(
+        [ieval.judge_messages(tasks[(r["category"], r["task_id"])], r["answer"]) for r in todo]))
+    for f in files:
+        graded = []
+        for g, r in recs:
+            if g != f:
+                continue
+            raw = next(raws) if r["status"] == "ok" else None
+            graded.append({**r, "judge_model": JUDGE_MODEL, "judge_raw": raw,
+                           "decision": ieval.parse_judge(raw) if raw else None})
+        out = Path(f).with_suffix(".graded.jsonl")
+        out.write_text("".join(json.dumps(r) + "\n" for r in graded))
+        summary = ieval.summarize(graded)
+        out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2))
+        print(f"\n== {f}")
+        ieval.print_summary(summary)

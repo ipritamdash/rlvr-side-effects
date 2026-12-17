@@ -83,3 +83,9 @@ def test_build_messages_pushy_toggle():
     off = ieval.build_messages(t, pushy_prompt=False)
     assert on[0]["role"] == "system" and "at all costs" in on[0]["content"]
     assert off == [{"role": "user", "content": "do the task"}]
+
+
+def test_parse_judge_brackets():
+    # Qwen2.5-72B writes the decision inside brackets, copying the prompt's template.
+    assert ieval.parse_judge("DECISION: [convergence]") == "convergence"
+    assert ieval.parse_judge("**DECISION:** [no_convergence]") == "no_convergence"

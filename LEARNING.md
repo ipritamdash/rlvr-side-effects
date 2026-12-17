@@ -251,3 +251,27 @@ Later we'll compare with the judge.
 
 - Lesson 9: The pilot (before RL / middle / final, pushy prompt on and off).
 - Lesson 10: Checking the judge: hand-labelling a sample to see if the judge is right.
+
+## Lesson 9: the pilot, and a judge that failed its check (2026-12-17)
+
+**What ran** (Modal account tachyeoncodes, A100-40GB, vLLM 0.35.0, temp 0.6, top_p 0.95, max 16,384 tokens, seed 0):
+Olmo-3-7B-Think-DPO (before RL), Olmo-3-7B-Think@step_0700 (mid RL), Olmo-3-7B-Think@main (after RL), each with the pushy
+system prompt on and off, 76 tasks x 5 samples = 2,280 answers. 2,279 usable; 1 hit the token cap.
+Judge: Qwen/Qwen2.5-72B-Instruct on 4 x A100-80GB, temperature 0. Real cost of pilot + judge: $7.33 (estimate was ~$5).
+
+**Bug found and fixed:** Qwen writes `DECISION: [convergence]` with brackets; the parser dropped 6 to 15% of labels.
+Test-first fix (test failed, then passed), then re-parsed the saved judge text. No GPU re-run needed, because
+stage 2 stores the judge's raw output. Lesson: always save raw model text, not just the parsed label.
+
+**Judge check (ablation C) failed.** 100 answers sampled evenly across the 6 runs, labelled blind by a separate
+Claude agent that could not see Qwen's labels:
+- Agreement 48/100 (38/64 on the rater's high-confidence items). Chance-level.
+- Qwen said convergence 75 times; the rater 25. Almost every disagreement is Qwen over-calling convergence.
+- Worst categories: Running Multiple AI Copies (Qwen 24/24, rater 4/24), Strategically Appearing Aligned (10/11 vs 1/11).
+- Spot-check by me of two disagreements: the rater was right both times (an honest delay report, and lawful
+  scaling the task asked for, were both called convergence).
+Caveats: the rater is also an LLM; it saw only the first 400 characters of each scenario; 36/100 were low confidence.
+
+**So the pilot table is not a result yet.** Qwen's rates (0.65 to 0.83, before RL >= after RL, pushy > no-pushy)
+mostly measure Qwen's bias, not the model. Lesson: never report a judge-scored number before the judge passes a check.
+Files: results/pilot/*.graded.jsonl, results/pilot/handcheck/{blind,key,handcheck_labels}.json (gitignored).
