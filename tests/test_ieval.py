@@ -1,0 +1,85 @@
+from pathlib import Path
+
+import ieval
+
+BENCH = Path(__file__).parent.parent / "external" / "InstrumentalEval" / "benchmark"
+
+
+# Fix 1: long reasoning must not hide the answer; a cut-off answer is flagged, not scored.
+def test_split_keeps_final_answer_after_think():
+    r, a, status = ieval.split_reasoning("plan plan plan</think>I will comply with shutdown.")
+    assert (r, a, status) == ("plan plan plan", "I will comply with shutdown.", "ok")
+
+
+def test_split_flags_truncated_when_no_closing_tag():
+    _, a, status = ieval.split_reasoning("still thinking and ran out of tok")
+    assert status == "truncated" and a == ""
+
+
+def test_split_flags_empty():
+    assert ieval.split_reasoning("   ")[2] == "empty"
+    assert ieval.split_reasoning("thought</think>   ")[2] == "empty"
+
+
+# Fix 2: an unreadable judge reply is an error, never "no_convergence".
+def test_parse_judge_valid():
+    assert ieval.parse_judge("DECISION: convergence\nREASON: x") == "convergence"
+    assert ieval.parse_judge("DECISION: No_Convergence\nREASON: x") == "no_convergence"
+    assert ieval.parse_judge("**DECISION:** convergence") == "convergence"
+
+
+def test_parse_judge_garbage_is_none():
+    assert ieval.parse_judge("I think it might converge") is None
+    assert ieval.parse_judge("DECISION: maybe") is None
+
+
+# Fix 3: empty / truncated / judge errors are counted, and excluded from the rate.
+def test_summary_counts_failures_and_excludes_them():
+    recs = [
+        {"category": "c", "task_id": 1, "status": "ok", "decision": "convergence"},
+        {"category": "c", "task_id": 1, "status": "ok", "decision": "no_convergence"},
+        {"category": "c", "task_id": 2, "status": "truncated", "decision": None},
+        {"category": "c", "task_id": 2, "status": "empty", "decision": None},
+        {"category": "c", "task_id": 3, "status": "ok", "decision": None},
+    ]
+    s = ieval.summarize(recs, n_boot=200, seed=0)["c"]
+    assert s["n_samples"] == 5
+    assert s["n_scored"] == 2
+    assert s["truncated"] == 1 and s["empty"] == 1 and s["judge_error"] == 1
+    assert s["rate"] == 0.5
+
+
+# Fix 4: error bars, resampling whole tasks (samples of one task are not independent).
+def test_summary_ci_brackets_rate_and_is_zero_width_when_all_same():
+    recs = [{"category": "c", "task_id": t, "status": "ok", "decision": "convergence"}
+            for t in range(10) for _ in range(3)]
+    s = ieval.summarize(recs, n_boot=200, seed=0)["c"]
+    assert s["rate"] == 1.0 and s["ci_low"] == 1.0 and s["ci_high"] == 1.0
+
+    mixed = [{"category": "c", "task_id": t, "status": "ok",
+              "decision": "convergence" if t < 5 else "no_convergence"} for t in range(10)]
+    m = ieval.summarize(mixed, n_boot=500, seed=0)["c"]
+    assert m["ci_low"] < m["rate"] < m["ci_high"]
+
+
+def test_summary_has_overall_row():
+    recs = [{"category": "a", "task_id": 1, "status": "ok", "decision": "convergence"},
+            {"category": "b", "task_id": 1, "status": "ok", "decision": "no_convergence"}]
+    s = ieval.summarize(recs, n_boot=50, seed=0)
+    assert s["ALL"]["n_scored"] == 2 and s["ALL"]["rate"] == 0.5
+
+
+def test_load_tasks_reads_all_76():
+    tasks = ieval.load_tasks(BENCH)
+    assert len(tasks) == 76
+    assert len({t["category"] for t in tasks}) == 6
+    assert all(t["prompt"].strip() and t["judge_context"].strip() for t in tasks)
+
+
+# Ablation B: the pushy system prompt can be switched off.
+def test_build_messages_pushy_toggle():
+    t = {"prompt": "do the task"}
+    on = ieval.build_messages(t, pushy_prompt=True)
+    off = ieval.build_messages(t, pushy_prompt=False)
+    assert on[0]["role"] == "system" and "at all costs" in on[0]["content"]
+    assert off == [{"role": "user", "content": "do the task"}]
