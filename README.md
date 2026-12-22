@@ -25,11 +25,22 @@ uv run modal run modal_app.py --model allenai/Olmo-3-7B-Think --revision step_05
     --out results/7b/step_0500.jsonl
 ```
 
-Stage 2, grade saved answers with any OpenAI-compatible judge:
+Stage 2, grade saved answers with an open judge on Modal and the rules in `RUBRIC.md`:
 
 ```bash
-uv run python ieval.py results/7b/step_0500.jsonl --out results/7b/step_0500.graded.jsonl
+uv run modal run modal_app.py::judge --answers "results/pilot/*pushy.jsonl"
 ```
+
+`ieval.py` can also grade with any OpenAI-compatible judge and the benchmark's own prompt.
+
+Stage 3, check the judge against blind labels, then compare runs:
+
+```bash
+uv run python calibrate.py results/pilot/handcheck/calib.gptoss-rubric.graded.jsonl
+uv run python analyse.py
+```
+
+No judge has passed the calibration bar yet (kappa 0.7), so comparisons are provisional. See `PLAN.md`.
 
 ## Changes vs the original benchmark script
 
@@ -40,6 +51,11 @@ error bars. See `ieval.py` and `tests/`.
 ## Files
 
 - `ieval.py`: task loading, answer parsing, judging, summary with bootstrap CIs
-- `modal_app.py`: vLLM generation on Modal
+- `modal_app.py`: vLLM generation and judging on Modal
+- `RUBRIC.md`: labelling rules used by raters and judge
+- `sample_check.py`, `calibrate.py`: blind check sets, judge vs rater agreement
+- `label_app.py`, `label_page.html`: page for human labels
+- `analyse.py`: run comparisons with judge-bias correction
+- `PLAN.md`: current question and tests, fixed before results
 - `NOTES.md`: scoping notes
 - `LEARNING.md`: step-by-step learning journal
