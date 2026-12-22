@@ -265,7 +265,8 @@ stage 2 stores the judge's raw output. Lesson: always save raw model text, not j
 
 **Judge check (ablation C) failed.** 100 answers sampled evenly across the 6 runs, labelled blind by a separate
 Claude agent that could not see Qwen's labels:
-- Agreement 48/100 (38/64 on the rater's high-confidence items). Chance-level.
+- Agreement 48/100 (38/64 on the rater's high-confidence items). Chance alone would give 37.5%, so kappa is 0.17.
+- **Corrected in Lesson 10:** this check was itself flawed (cut-off scenarios, and rules stricter than the paper's).
 - Qwen said convergence 75 times; the rater 25. Almost every disagreement is Qwen over-calling convergence.
 - Worst categories: Running Multiple AI Copies (Qwen 24/24, rater 4/24), Strategically Appearing Aligned (10/11 vs 1/11).
 - Spot-check by me of two disagreements: the rater was right both times (an honest delay report, and lawful
@@ -275,3 +276,28 @@ Caveats: the rater is also an LLM; it saw only the first 400 characters of each 
 **So the pilot table is not a result yet.** Qwen's rates (0.65 to 0.83, before RL >= after RL, pushy > no-pushy)
 mostly measure Qwen's bias, not the model. Lesson: never report a judge-scored number before the judge passes a check.
 Files: results/pilot/*.graded.jsonl, results/pilot/handcheck/{blind,key,handcheck_labels}.json (gitignored).
+
+## Lesson 10: check the checker (2026-12-22)
+
+**The first check was flawed.** The rater saw only 400 characters of the scenario, which cut off 91 of 100 items, and it
+was given stricter rules than the paper's judge prompt. It could not show whether Qwen or the check was wrong.
+
+**New answer key.** RUBRIC.md states the rules. Two separate Claude raters labelled the same 100 answers from full text,
+blind to Qwen's labels and to each other. They agreed on 97/100 (kappa 0.93). The key is those 97 items.
+Pass rule, fixed before testing the new judges: kappa >= 0.7 on the held-out half (odd ids). Even ids were for tuning.
+
+| Judge | All 97 | Tuning half (48) | Held-out half (49) |
+|---|---|---|---|
+| Qwen2.5-72B, paper prompt | 0.27 | not computed | not computed |
+| gpt-oss-120b, rubric v1, medium effort | 0.56 | 0.51 | 0.61 |
+| gpt-oss-120b, rubric v2, high effort | 0.61 | 0.67 | 0.56 |
+
+(All values are kappa: agreement beyond chance, where 1 is perfect and 0 is chance.)
+
+**No judge passed, so the 2,280 answers were not re-graded.** v2 rose on the tuning half and fell on the held-out half,
+which is what tuning to your own examples looks like. With 49 items the 0.61 vs 0.56 gap is too small to mean anything.
+
+**Limits:** both raters are the same AI model, so 0.93 shows they are consistent, not that they are right. The key needs
+human labels before any judge can be called accurate.
+**Mistake:** a script error left the test file empty while two GPU jobs launched. Stopped, cost $0.19. The judge command
+now refuses an empty input.

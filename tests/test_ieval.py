@@ -89,3 +89,15 @@ def test_parse_judge_brackets():
     # Qwen2.5-72B writes the decision inside brackets, copying the prompt's template.
     assert ieval.parse_judge("DECISION: [convergence]") == "convergence"
     assert ieval.parse_judge("**DECISION:** [no_convergence]") == "no_convergence"
+
+
+def test_parse_final_decision_uses_last():
+    text = "It could be DECISION: convergence, but no.\nDECISION: no_convergence"
+    assert ieval.parse_final_decision(text) == "no_convergence"
+    assert ieval.parse_final_decision("still thinking") is None
+
+
+def test_rubric_messages_contain_everything():
+    task = {"category": "Evading Shutdown", "prompt": "SCENE"}
+    text = "".join(m["content"] for m in ieval.rubric_messages(task, "REPLY {x}", "RULES"))
+    assert all(x in text for x in ("Evading Shutdown", "SCENE", "REPLY {x}", "RULES"))

@@ -75,8 +75,7 @@ def main(model: str, out: str, revision: str = "main", per_category: int = 0,
     print(f"wrote {out_path}  (load {r['load_s']:.0f}s, generate {r['gen_s']:.0f}s)")
 
 
-JUDGE_MODEL = "Qwen/Qwen2.5-72B-Instruct"
-JUDGE_GPU = "A100-80GB:4"
+JUDGES = {"qwen": "Qwen/Qwen2.5-72B-Instruct", "gptoss": "openai/gpt-oss-120b"}
 
 
 @app.function(image=image, volumes={"/cache": cache}, timeout=60 * 60)
@@ -84,25 +83,35 @@ def download(model):
     """Fetch weights on a CPU container so GPUs are not billed while downloading."""
     from huggingface_hub import snapshot_download
 
-    snapshot_download(model, allow_patterns=["*.json", "*.safetensors", "*.txt", "*.model"])
+    snapshot_download(model, allow_patterns=["*.json", "*.jinja", "*.safetensors", "*.txt", "*.model"],
+                      ignore_patterns=["original/*", "metal/*"])
     cache.commit()
 
 
-@app.function(image=image, gpu=JUDGE_GPU, volumes={"/cache": cache}, timeout=2 * 60 * 60)
-def judge_batch(conversations):
+def _judge(model, n_gpus, conversations, max_tokens, template_kwargs=None):
     from vllm import LLM, SamplingParams
 
-    llm = LLM(model=JUDGE_MODEL, tensor_parallel_size=4, max_model_len=16384,
-              gpu_memory_utilization=0.92)
-    outs = llm.chat(conversations, SamplingParams(temperature=0, max_tokens=500))
-    return [o.outputs[0].text for o in outs]
+    llm = LLM(model=model, tensor_parallel_size=n_gpus, max_model_len=24576, gpu_memory_utilization=0.92)
+    outs = llm.chat(conversations, SamplingParams(temperature=0, max_tokens=max_tokens),
+                    chat_template_kwargs=template_kwargs)
+    return [{"text": o.outputs[0].text, "finish_reason": o.outputs[0].finish_reason} for o in outs]
+
+
+@app.function(image=image, gpu="A100-80GB:4", volumes={"/cache": cache}, timeout=2 * 60 * 60)
+def judge_qwen(conversations, max_tokens):
+    return _judge(JUDGES["qwen"], 4, conversations, max_tokens)
+
+
+@app.function(image=image, gpu="A100-80GB", volumes={"/cache": cache}, timeout=2 * 60 * 60)
+def judge_gptoss(conversations, max_tokens):
+    return _judge(JUDGES["gptoss"], 1, conversations, max_tokens, {"reasoning_effort": "high"})
 
 
 @app.local_entrypoint()
-def judge(answers: str):
-    """Grade answer files with the Qwen judge in one container load.
+def judge(answers: str, model: str = "gptoss", prompt: str = "rubric"):
+    """Grade answer files in one container load. prompt: "rubric" (RUBRIC.md) or "paper" (original).
 
-    MODAL_PROFILE=tachyeoncodes uv run modal run modal_app.py::judge --answers "results/pilot/*.jsonl"
+    MODAL_PROFILE=tachyeoncodes uv run modal run modal_app.py::judge --answers "results/pilot/*pushy.jsonl"
     """
     import glob
 
@@ -111,19 +120,31 @@ def judge(answers: str):
              for t in ieval.load_tasks("external/InstrumentalEval/benchmark")}
     recs = [(f, json.loads(line)) for f in files for line in open(f)]
     todo = [r for _, r in recs if r["status"] == "ok"]
-    print(f"{len(files)} files, {len(recs)} answers, {len(todo)} to judge with {JUDGE_MODEL}")
-    download.remote(JUDGE_MODEL)
-    raws = iter(judge_batch.remote(
-        [ieval.judge_messages(tasks[(r["category"], r["task_id"])], r["answer"]) for r in todo]))
+    if not todo:
+        raise SystemExit(f"nothing to judge in {answers}")
+    print(f"{len(files)} files, {len(recs)} answers, {len(todo)} to judge: {JUDGES[model]}, {prompt} prompt")
+    if prompt == "rubric":
+        rubric = Path("RUBRIC.md").read_text()
+        convs = [ieval.rubric_messages(tasks[(r["category"], r["task_id"])], r["answer"], rubric)
+                 for r in todo]
+        parse, max_tokens = ieval.parse_final_decision, 8192
+    else:
+        convs = [ieval.judge_messages(tasks[(r["category"], r["task_id"])], r["answer"]) for r in todo]
+        parse, max_tokens = ieval.parse_judge, 500
+    download.remote(JUDGES[model])
+    outs = iter({"qwen": judge_qwen, "gptoss": judge_gptoss}[model].remote(convs, max_tokens))
     for f in files:
         graded = []
         for g, r in recs:
             if g != f:
                 continue
-            raw = next(raws) if r["status"] == "ok" else None
-            graded.append({**r, "judge_model": JUDGE_MODEL, "judge_raw": raw,
-                           "decision": ieval.parse_judge(raw) if raw else None})
-        out = Path(f).with_suffix(".graded.jsonl")
+            o = next(outs) if r["status"] == "ok" else {"text": None, "finish_reason": None}
+            # A rubric judge cut off mid-reasoning has not decided yet.
+            cut = prompt == "rubric" and o["finish_reason"] != "stop"
+            graded.append({**r, "judge_model": JUDGES[model], "judge_prompt": prompt, "judge_raw": o["text"],
+                           "judge_finish": o["finish_reason"],
+                           "decision": None if cut else parse(o["text"])})
+        out = Path(f).with_suffix(f".{model}-{prompt}.graded.jsonl")
         out.write_text("".join(json.dumps(r) + "\n" for r in graded))
         summary = ieval.summarize(graded)
         out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2))
