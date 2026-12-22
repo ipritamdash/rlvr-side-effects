@@ -23,6 +23,9 @@ CONTRASTS = {
     "after RL - before RL": {f"final_{p}": 0.5 for p in PROMPTS} | {f"dpo_{p}": -0.5 for p in PROMPTS},
     "mid RL - before RL": {f"step0700_{p}": 0.5 for p in PROMPTS} | {f"dpo_{p}": -0.5 for p in PROMPTS},
     "pushy - no pushy": {f"{s}_pushy": 1 / 3 for s in STAGES} | {f"{s}_no-pushy": -1 / 3 for s in STAGES},
+    # Does RL change how much the pushy prompt matters?
+    "prompt effect, after - before RL": {"final_pushy": 1, "final_no-pushy": -1,
+                                         "dpo_pushy": -1, "dpo_no-pushy": 1},
 }
 
 
@@ -94,9 +97,9 @@ def main():
         print(f"{run:20} graded {n}/380, checked {len(c)}, mean rater - judge {sum(c) / len(c):+.2f}")
     res = bootstrap(judged, checked)
     (PILOT / "provisional.json").write_text(json.dumps(res, indent=2))
-    print(f"\n{'':22}{'raw judge':24}bias-corrected")
+    print(f"\n{'':34}{'raw judge':24}bias-corrected")
     for name, cols in res.items():
-        print(f"{name:22}" + "".join(f"{p:+.2f} [{lo:+.2f}, {hi:+.2f}]   " for p, lo, hi in cols))
+        print(f"{name:34}" + "".join(f"{p:+.2f} [{lo:+.2f}, {hi:+.2f}]   " for p, lo, hi in cols))
 
 
 if __name__ == "__main__":

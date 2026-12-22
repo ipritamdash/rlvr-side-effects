@@ -33,3 +33,10 @@ def test_real_difference_is_found():
     raw, corrected = analyse.bootstrap(judged, checked, n_boot=300)["after RL - before RL"]
     assert raw[1] > 0 and corrected[1] > 0
     assert abs(corrected[0] - 0.4) < 0.12
+
+
+def test_prompt_effect_change_is_a_difference_of_differences():
+    rate = {"dpo_pushy": 0.5, "dpo_no-pushy": 0.4, "final_pushy": 0.9, "final_no-pushy": 0.3}
+    judged = {run: {0: [v]} for run, v in rate.items()}
+    raw, _ = analyse.estimates(judged, {run: {} for run in rate}, [0])["prompt effect, after - before RL"]
+    assert abs(raw - 0.5) < 1e-9  # (0.9 - 0.3) - (0.5 - 0.4)

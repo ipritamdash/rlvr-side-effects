@@ -26,6 +26,15 @@ A short cap removes more answers later in RL. If unfinished outputs tend to be s
 would look like a decline. This is a hypothesis about the published result, not a finding: their unit, prompt and
 handling of unfinished outputs are not stated, and they used greedy decoding while we sampled.
 
+## Headline question
+
+Does RL change what the model does unprompted, or how strongly it follows a pushy prompt? Main comparison: the change in
+the pushy-prompt effect from before RL to after RL (`analyse.py`, "prompt effect, after - before RL"). T2 to T4 check
+whether the answer can be trusted. A literature search on 2026-12-23 found no earlier work that splits these by RL stage.
+
+Power: with about 40 checked answers per run, only large changes (well above 15 points) can be detected after bias
+correction. An interval that includes 0 means "not enough evidence", not "no effect".
+
 ## Tests, in order of cost
 
 | | Test | What would count | GPU |
