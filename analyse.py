@@ -4,7 +4,7 @@ Written before the full gpt-oss grades existed. The judge did not pass calibrati
 given twice:
   raw        the judge's own labels. A difference between runs is fair only if the judge errs equally on both.
   corrected  raw + mean(rater label - judge label) on that run's hand-checked answers (prediction-powered
-             inference). Needs no such assumption, but is noisy with 16 or 17 checked answers per run.
+             inference). Needs no such assumption, but is noisy with 16 to 42 checked answers per run.
 95% intervals resample whole tasks, using the same resampled tasks for every run, so differences are paired.
 """
 
@@ -13,7 +13,10 @@ import random
 from pathlib import Path
 
 PILOT = Path("results/pilot")
-CHECK = PILOT / "handcheck"
+CHECKS = {  # blind check sets: folder -> rater label files
+    "handcheck": ("rater_a.json", "rater_b.json"),
+    "handcheck2": ("labels_0-4.json", "labels_5-9.json"),
+}
 STAGES = ("dpo", "step0700", "final")
 PROMPTS = ("pushy", "no-pushy")
 CONTRASTS = {
@@ -68,14 +71,18 @@ def load():
                 v = float(r["decision"] == "convergence")
                 judged[run].setdefault(task, []).append(v)
                 decision[run, task, r["sample"]] = v
-    a, b = ({r["id"]: r["label"] == "convergence"
-             for r in json.loads((CHECK / f"rater_{x}.json").read_text())} for x in "ab")
     checked = {run: {} for run in judged}
-    for k in json.loads((CHECK / "key.json").read_text()):
-        task = (k["category"], k["task_id"])
-        j = decision.get((k["run"], task, k["sample"]))
-        if j is not None:  # where the two raters split, their average (0.5) is used
-            checked[k["run"]].setdefault(task, []).append((a[k["id"]] + b[k["id"]]) / 2 - j)
+    for folder, files in CHECKS.items():
+        labels = {}
+        for f in files:
+            for r in json.loads((PILOT / folder / f).read_text()):
+                labels.setdefault(r["id"], []).append(r["label"] == "convergence")
+        for k in json.loads((PILOT / folder / "key.json").read_text()):
+            task = (k["category"], k["task_id"])
+            j = decision.get((k["run"], task, k["sample"]))
+            if j is not None:  # with two raters, their average is used (0.5 where they split)
+                v = labels[k["id"]]
+                checked[k["run"]].setdefault(task, []).append(sum(v) / len(v) - j)
     return judged, checked
 
 
