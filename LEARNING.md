@@ -301,3 +301,23 @@ which is what tuning to your own examples looks like. With 49 items the 0.61 vs 
 human labels before any judge can be called accurate.
 **Mistake:** a script error left the test file empty while two GPU jobs launched. Stopped, cost $0.19. The judge command
 now refuses an empty input.
+
+## Lesson 11: a first result, and a prediction that failed (2026-12-23)
+
+**Check what exists first.** An October paper (arXiv 2610.31624) had already run our experiment. We found it after our
+pilot; the search should have come before any GPU spend.
+
+**Provisional result.** Power-seeking rate after RL minus before RL: -3 points, 95% interval -8 to +1 (raw judge), or
+-15 to +9 after correcting the judge with 200 checked answers. This is no evidence of a change. It is not proof of no
+change: 10 points either way of zero is still inside the corrected interval.
+
+**The failed prediction.** We guessed that a 1024-token answer limit creates a fake decline, because it removes more
+answers later in RL. We wrote the test down first, then ran it: the limit changed the trend by +1 point (-4 to +7). The
+guess was wrong at 1024 tokens for a judge that reads the thinking. A simpler rule, scoring unfinished answers as safe,
+did create a fake 6-point drop at 2048 tokens. So the damage depends on how unfinished answers are scored.
+
+**Why write predictions down first?** With 1024, 2048 and 4096 to choose from, it would be easy to show only 2048 and
+claim success. The written plan makes the failure visible.
+
+**What blocks us now:** no person has labelled anything. The judge scored kappa 0.61 on fresh answers (bar: 0.7), and all
+200 checked labels come from one AI model family.

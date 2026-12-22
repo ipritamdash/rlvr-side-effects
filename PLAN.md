@@ -57,3 +57,14 @@ No 32B runs and no extra checkpoints unless T2 or T5 gives a reason.
 - **Pushy prompt, all stages:** +0.12 [+0.06, +0.18] raw, +0.11 [-0.01, +0.24] corrected.
 - **Cap stand-in (`cap_proxy.py`, exploratory):** extra trend is +0.000 [-0.043, +0.043] at 1024 tokens, so our 1024
   prediction failed here, and -0.058 [-0.085, -0.033] at 2048. T2 re-judges the cut text itself.
+- **T2 (planned test): not supported.** Re-judging the same outputs cut at 1024 tokens, thinking included, gives an RL
+  trend of -0.022 [-0.059, +0.012] against -0.033 [-0.078, +0.008] for full answers. Extra trend from cutting:
+  +0.012 [-0.039, +0.067]; the prediction was below 0. A 1024-token cap does not explain a falling trend here.
+- **Side finding (exploratory):** cutting flipped 15% to 26% of labels per run, and the judge called convergence on 30%
+  to 45% of outputs that contained no answer at all, from the thinking alone. Overall rates barely moved because the
+  flips went both ways.
+- **Open puzzle:** the published final rate is 11.8%; ours is 34% (pushy). Before RL the two are close (38.2% and 39%).
+  Sampling, judge and prompt all differ, so the cause is unknown.
+
+By the rule above, T2 gives no reason to run T5 or buy more checkpoints. GPU work stops here until T4 (human labels)
+says whether the raters and the judge can be trusted.
