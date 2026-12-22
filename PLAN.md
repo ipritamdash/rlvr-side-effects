@@ -47,3 +47,13 @@ correction. An interval that includes 0 means "not enough evidence", not "no eff
 
 T2 failing is a result too: it would mean the published decline is not explained by the cap.
 No 32B runs and no extra checkpoints unless T2 or T5 gives a reason.
+
+## Results so far (2026-12-23, provisional: the judge scored kappa 0.61 on 100 fresh answers, below the 0.7 bar)
+
+- **T1:** after - before RL is -0.03 [-0.08, +0.01] raw and -0.03 [-0.15, +0.09] bias-corrected. No evidence of a change;
+  a change under about 10 points cannot be ruled out.
+- **Headline:** change in the pushy-prompt effect with RL is -0.01 [-0.09, +0.05] raw, -0.15 [-0.41, +0.13] corrected.
+  Not enough evidence either way.
+- **Pushy prompt, all stages:** +0.12 [+0.06, +0.18] raw, +0.11 [-0.01, +0.24] corrected.
+- **Cap stand-in (`cap_proxy.py`, exploratory):** extra trend is +0.000 [-0.043, +0.043] at 1024 tokens, so our 1024
+  prediction failed here, and -0.058 [-0.085, -0.033] at 2048. T2 re-judges the cut text itself.
