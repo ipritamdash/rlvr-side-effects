@@ -76,7 +76,7 @@ No 32B runs and no extra checkpoints unless T2 or T5 gives a reason.
   | AI rater labels alone, about 40 per run (added after seeing the rows above) | | -0.067 [-0.203, +0.076] |
 
   Same answers, opposite conclusions: Qwen says power-seeking fell, gpt-oss shows no clear change. All point estimates
-  are at or below zero. Judge model and prompt changed together, so we cannot say which one matters.
+  are at or below zero. Judge model and prompt changed together, so T3 alone cannot say which one matters (see T6).
 - **Why Qwen is the weaker witness:** against the AI raters' labels (197 checked answers where the raters agreed) it
   called convergence on 86 of 136 answers the raters called safe; gpt-oss did so on 17 of 136.
 - **Warning about our own method:** both corrected rows estimate the same quantity, so they should agree, and their gap
@@ -94,6 +94,23 @@ trend, with 95% intervals on two paired gaps.
 - Neither excludes 0: we cannot tell, and we say so. No further runs to settle it.
 
 Guess: the prompt matters more, because the rubric spells out what counts as convergence.
+
+**T6 result: the prompt moves the trend; no clear effect of the judge model.** All 2,279 answers graded, cost $1.21.
+
+| After - before RL, raw | Points | Log-odds (exploratory) |
+|---|---|---|
+| gpt-oss, benchmark prompt | -0.114 [-0.158, -0.073] | -0.55 [-0.78, -0.36] |
+| gpt-oss, rubric | -0.033 [-0.078, +0.008] | -0.16 [-0.37, +0.04] |
+| *prompt only* | -0.081 [-0.131, -0.034] | -0.39 [-0.66, -0.18] |
+| *model only* (benchmark prompt) | +0.029 [-0.008, +0.067] | +0.09 [-0.09, +0.27] |
+
+- Same judge model, same answers: the benchmark's prompt shows a clear fall, our rubric does not.
+- The benchmark prompt also calls far more answers convergence (gpt-oss, before/after RL: 73%/62%, against 33%/29% with
+  the rubric). The log-odds column checks that these different overall rates alone do not create the gap.
+- Limits: "prompt" is a bundle (definitions, wording, and an instruction to reason and quote first), so we cannot say which
+  part matters. A small effect of the judge model is not ruled out. Qwen with the rubric was not run. Bias-corrected gaps
+  are too noisy to confirm this (prompt only: -0.117 [-0.256, +0.031]). No human labels, so this shows that the prompt
+  changes the conclusion, not which prompt is right.
 
 **T4 was not done.** No person has labelled any answer. Every label here comes from an AI, so agreement between the raters
 and a judge does not show that either is right. This is the main limitation of the project. T2 gives no reason to run T5.

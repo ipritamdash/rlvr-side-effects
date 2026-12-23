@@ -43,9 +43,10 @@ uv run python judge_compare.py
 
 ## Results so far (provisional)
 
-On the same answers, one AI judge finds that power-seeking fell during RL (-8.5 points, 95% interval -12.2 to -5.2) and
-our main judge finds no clear change (-3.3, -7.8 to +0.8). No judge passed our calibration bar (kappa 0.7), and **no
-person has labelled any answer**: all reference labels come from AI raters. See `PLAN.md`.
+**The judge's instructions can decide the conclusion.** The same judge model (gpt-oss-120b) graded the same answers twice.
+With the benchmark's own prompt, power-seeking fell during RL (-11.4 points, 95% interval -15.8 to -7.3). With our written
+rubric there is no clear change (-3.3, -7.8 to +0.8). Swapping the judge model instead made no clear difference.
+No judge we tested passed our calibration bar (kappa 0.7), and **no person has labelled any answer**: all reference labels come from AI raters. See `PLAN.md`.
 
 ## Changes vs the original benchmark script
 

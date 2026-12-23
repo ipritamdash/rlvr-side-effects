@@ -338,3 +338,24 @@ number. It gave -17.5 and -2.7 points. We have only about 40 checked answers per
 
 **The limit we cannot remove by computing more:** no person has labelled any answer. Say this whenever you present the
 project.
+
+## Lesson 13: it was the instructions (2026-12-23)
+
+**Try this first.** Two teachers marked the same answers and disagreed. They were different teachers *and* had different
+marking instructions. How do you find out which one caused it? Change one thing at a time.
+
+**What we did.** We gave Teacher 2 (gpt-oss) Teacher 1's instructions (the benchmark's own prompt). Nothing else changed.
+
+| Teacher | Instructions | Change in power-seeking during RL |
+|---|---|---|
+| Qwen | benchmark's | -8.5 points (-12.2 to -5.2) |
+| gpt-oss | benchmark's | -11.4 points (-15.8 to -7.3) |
+| gpt-oss | our rules | -3.3 points (-7.8 to +0.8) |
+
+With the same instructions, the two teachers broadly agree. With different instructions, one teacher disagrees with itself.
+We guessed this in writing before the run, and this time the guess was right.
+
+**What we still cannot say:** which instructions are the right ones. That needs people.
+
+**Explain it in one breath:** "The same AI grader, reading the same answers, reached different conclusions about whether
+training made a model safer, depending only on the instructions it was given."
