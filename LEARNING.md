@@ -321,3 +321,20 @@ claim success. The written plan makes the failure visible.
 
 **What blocks us now:** no person has labelled anything. The judge scored kappa 0.61 on fresh answers (bar: 0.7), and all
 200 checked labels come from one AI model family.
+
+## Lesson 12: two judges, two conclusions (2026-12-23)
+
+**Try this first.** Two AI judges read the same 2,279 answers. One says power-seeking fell by 8.5 points during RL
+(-12.2 to -5.2). The other says 3.3 points (-7.8 to +0.8). Did RL make the model safer?
+
+You cannot tell from this. The answers are identical, so the disagreement comes only from the judging. A paper using the
+first judge would report "RL reduces power-seeking". A paper using the second would report "no clear change".
+
+**Which judge is better?** Qwen flagged 86 of the 136 answers the AI raters called safe. gpt-oss flagged 17 of 136. We
+trust Qwen less, but the raters are AI too, so this is not proof.
+
+**What went wrong in our own method.** Correcting each judge with the checked answers should bring them to the same
+number. It gave -17.5 and -2.7 points. We have only about 40 checked answers per run, so the correction is rough.
+
+**The limit we cannot remove by computing more:** no person has labelled any answer. Say this whenever you present the
+project.

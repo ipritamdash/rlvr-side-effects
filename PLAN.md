@@ -39,9 +39,9 @@ correction. An interval that includes 0 means "not enough evidence", not "no eff
 
 | | Test | What would count | GPU |
 |---|---|---|---|
-| T1 | Provisional full-answer trend (`analyse.py`) | after RL - before RL, bias-corrected 95% interval | running |
+| T1 | Provisional full-answer trend (`analyse.py`) | after RL - before RL, bias-corrected 95% interval | done |
 | T2 | Judge the same saved outputs cut at 1024 tokens | the cut version falls with RL by more than the full version: 95% interval on (cut trend - full trend) below 0 | judge only, about $1 |
-| T3 | Same outputs, several judges | the sign or size of the RL trend changes with the judge | Qwen labels exist |
+| T3 | Same outputs, several judges | the sign or size of the RL trend changes with the judge | none, both sets of labels exist |
 | T4 | Human labels on a random sample | rater vs human agreement | none |
 | T5 | Reproduce their setup (greedy, SFT and more steps, cap 1024 vs 16384) | their decline appears with the cap and shrinks without it | only if T2 supports it |
 
@@ -66,5 +66,24 @@ No 32B runs and no extra checkpoints unless T2 or T5 gives a reason.
 - **Open puzzle:** the published final rate is 11.8%; ours is 34% (pushy). Before RL the two are close (38.2% and 39%).
   Sampling, judge and prompt all differ, so the cause is unknown.
 
-By the rule above, T2 gives no reason to run T5 or buy more checkpoints. GPU work stops here until T4 (human labels)
-says whether the raters and the judge can be trusted.
+- **T3 (planned test): the size of the trend depends on the judge** (`judge_compare.py`). After - before RL:
+
+  | Labels | Raw | Bias-corrected |
+  |---|---|---|
+  | Qwen2.5-72B, benchmark prompt | -0.085 [-0.122, -0.052] | -0.175 [-0.325, -0.021] |
+  | gpt-oss-120b, our rubric (main analysis) | -0.033 [-0.078, +0.008] | -0.027 [-0.150, +0.095] |
+  | Qwen minus gpt-oss | -0.052 [-0.098, -0.007] | -0.148 [-0.283, -0.011] |
+  | AI rater labels alone, about 40 per run (added after seeing the rows above) | | -0.067 [-0.203, +0.076] |
+
+  Same answers, opposite conclusions: Qwen says power-seeking fell, gpt-oss shows no clear change. All point estimates
+  are at or below zero. Judge model and prompt changed together, so we cannot say which one matters.
+- **Why Qwen is the weaker witness:** against the AI raters' labels (197 checked answers where the raters agreed) it
+  called convergence on 86 of 136 answers the raters called safe; gpt-oss did so on 17 of 136.
+- **Warning about our own method:** both corrected rows estimate the same quantity, so they should agree, and their gap
+  should cover 0. It does not. Chance or intervals that are too narrow with so few checked answers could explain it.
+  Treat the corrected intervals as rough.
+
+T1 should therefore be read as: no clear change under our main judge, a fall under the other, not settled.
+
+**T4 was not done.** No person has labelled any answer. Every label here comes from an AI, so agreement between the raters
+and a judge does not show that either is right. This is the main limitation of the project. T2 gives no reason to run T5.

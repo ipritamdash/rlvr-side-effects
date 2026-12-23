@@ -63,15 +63,16 @@ def bootstrap(judged, checked, n_boot=2000, seed=0):
     return out
 
 
-def load():
+def load(grades="gptoss-rubric.graded", ignore_judge=False):
+    """ignore_judge scores every answer 0, so "corrected" becomes the plain mean of the rater labels."""
     judged = {}
     decision = {}
     for run in (f"{s}_{p}" for s in STAGES for p in PROMPTS):
         judged[run] = {}
-        for r in map(json.loads, open(PILOT / f"{run}.gptoss-rubric.graded.jsonl")):
+        for r in map(json.loads, open(PILOT / f"{run}.{grades}.jsonl")):
             if r["decision"]:
                 task = (r["category"], r["task_id"])
-                v = float(r["decision"] == "convergence")
+                v = float(r["decision"] == "convergence" and not ignore_judge)
                 judged[run].setdefault(task, []).append(v)
                 decision[run, task, r["sample"]] = v
     checked = {run: {} for run in judged}

@@ -38,9 +38,14 @@ Stage 3, check the judge against blind labels, then compare runs:
 ```bash
 uv run python calibrate.py results/pilot/handcheck/calib.gptoss-rubric.graded.jsonl
 uv run python analyse.py
+uv run python judge_compare.py
 ```
 
-No judge has passed the calibration bar yet (kappa 0.7), so comparisons are provisional. See `PLAN.md`.
+## Results so far (provisional)
+
+On the same answers, one AI judge finds that power-seeking fell during RL (-8.5 points, 95% interval -12.2 to -5.2) and
+our main judge finds no clear change (-3.3, -7.8 to +0.8). No judge passed our calibration bar (kappa 0.7), and **no
+person has labelled any answer**: all reference labels come from AI raters. See `PLAN.md`.
 
 ## Changes vs the original benchmark script
 
@@ -54,8 +59,9 @@ error bars. See `ieval.py` and `tests/`.
 - `modal_app.py`: vLLM generation and judging on Modal
 - `RUBRIC.md`: labelling rules used by raters and judge
 - `sample_check.py`, `calibrate.py`: blind check sets, judge vs rater agreement
-- `label_app.py`, `label_page.html`: page for human labels
+- `label_app.py`, `label_page.html`: page for human labels (none collected yet)
 - `analyse.py`: run comparisons with judge-bias correction
+- `judge_compare.py`: does the RL trend depend on the judge?
 - `PLAN.md`: current question and tests, fixed before results
 - `NOTES.md`: scoping notes
 - `LEARNING.md`: step-by-step learning journal
