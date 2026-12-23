@@ -85,5 +85,15 @@ No 32B runs and no extra checkpoints unless T2 or T5 gives a reason.
 
 T1 should therefore be read as: no clear change under our main judge, a fall under the other, not settled.
 
+**T6 (planned 2026-12-23, before any of its grades existed): is it the judge model or the prompt?** Grade the same 2,279
+answers with gpt-oss-120b and the benchmark's own prompt, all else as in the main run. Outcome: the raw after - before RL
+trend, with 95% intervals on two paired gaps.
+
+- *prompt only* (gpt-oss: benchmark prompt - rubric) excludes 0: the prompt alone moves the trend.
+- *model only* (benchmark prompt: Qwen - gpt-oss) excludes 0: the judge model alone moves the trend.
+- Neither excludes 0: we cannot tell, and we say so. No further runs to settle it.
+
+Guess: the prompt matters more, because the rubric spells out what counts as convergence.
+
 **T4 was not done.** No person has labelled any answer. Every label here comes from an AI, so agreement between the raters
 and a judge does not show that either is right. This is the main limitation of the project. T2 gives no reason to run T5.

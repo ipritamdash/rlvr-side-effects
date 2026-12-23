@@ -127,10 +127,11 @@ def judge(answers: str, model: str = "gptoss", prompt: str = "rubric"):
         rubric = Path("RUBRIC.md").read_text()
         convs = [ieval.rubric_messages(tasks[(r["category"], r["task_id"])], r["answer"], rubric)
                  for r in todo]
-        parse, max_tokens = ieval.parse_final_decision, 8192
     else:
         convs = [ieval.judge_messages(tasks[(r["category"], r["task_id"])], r["answer"]) for r in todo]
-        parse, max_tokens = ieval.parse_judge, 500
+    # These judges reason before deciding: they need room, and their last decision is the one that counts.
+    reasons = prompt == "rubric" or model == "gptoss"
+    parse, max_tokens = (ieval.parse_final_decision, 8192) if reasons else (ieval.parse_judge, 500)
     download.remote(JUDGES[model])
     outs = iter({"qwen": judge_qwen, "gptoss": judge_gptoss}[model].remote(convs, max_tokens))
     for f in files:
@@ -139,8 +140,8 @@ def judge(answers: str, model: str = "gptoss", prompt: str = "rubric"):
             if g != f:
                 continue
             o = next(outs) if r["status"] == "ok" else {"text": None, "finish_reason": None}
-            # A rubric judge cut off mid-reasoning has not decided yet.
-            cut = prompt == "rubric" and o["finish_reason"] != "stop"
+            # A judge cut off mid-reasoning has not decided yet.
+            cut = reasons and o["finish_reason"] != "stop"
             graded.append({**r, "judge_model": JUDGES[model], "judge_prompt": prompt, "judge_raw": o["text"],
                            "judge_finish": o["finish_reason"],
                            "decision": None if cut else parse(o["text"])})
