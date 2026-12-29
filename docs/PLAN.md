@@ -286,6 +286,8 @@ is much more common where both flag than in the disputed answers.
 - **D1:** disagreement is one-way again. At least 90% of disputed answers are flagged by the benchmark's instructions only,
   and the per-scenario difference is above 0 with p < 0.05.
 - **D2:** the share of disputed answers falls across RL, averaged over the two runs. Guess: below 0.
+- *Clarified before any Tulu grade was seen:* the first version of the code measured D2 as benchmark-only minus rubric-only.
+  It now measures what the sentence above says, disputed answers in either direction. On Olmo the two give -4.3 and -4.6.
 
 **Matched comparison (written before any of these answers was coded).** To remove the scenario difference, we take the 30
 scenarios that have both a disputed answer and an answer both sets flag, and draw one new answer of each kind from every one

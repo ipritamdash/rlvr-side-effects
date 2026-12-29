@@ -243,7 +243,8 @@ def disputed(labels, experiment="main", stages=("dpo", "final")):
     """Answers on which gpt-oss is unanimous over three wordings, but the two sets of instructions disagree.
 
     one_way: share flagged only by the benchmark's instructions minus share flagged only by the rubric, per scenario.
-    change:  that difference after RL (averaged over the later stages) minus before.
+    one_way_share: of the disputed answers, the share flagged only by the benchmark's instructions.
+    change:  share of disputed answers, in either direction, after RL (averaged over the later stages) minus before.
     """
     d = labels[(labels["experiment"] == experiment) & (labels["cut"] == "answer") & (labels["judge"] == "gptoss")
                & labels["prompt"].isin(BENCHMARK + RUBRIC)]
@@ -252,12 +253,16 @@ def disputed(labels, experiment="main", stages=("dpo", "final")):
     votes = d.pivot_table(index=["stage", "run", "task", "sample"], columns="prompt", values="decision").dropna()
     b, r = votes[list(BENCHMARK)].sum(axis=1), votes[list(RUBRIC)].sum(axis=1)
     masks = {"benchmark only": (b == 3) & (r == 0), "rubric only": (b == 0) & (r == 3)}
-    diff = (masks["benchmark only"] * 1.0 - masks["rubric only"]).groupby(["stage", "run", "task"]).mean()
-    level = {s: diff[s].groupby("task").mean() for s in stages}
-    after = sum(level[s] for s in stages[1:]) / (len(stages) - 1)
+
+    def level(values):
+        return values.groupby(["stage", "run", "task"]).mean().groupby(["stage", "task"]).mean().unstack("stage")
+
+    net = level(masks["benchmark only"] * 1.0 - masks["rubric only"])
+    either = level((masks["benchmark only"] | masks["rubric only"]) * 1.0)
     return {"answers": len(votes), **{name: {s: int(m[s].sum()) for s in stages} for name, m in masks.items()},
-            "one_way": mean_test((sum(level.values()) / len(stages)).to_numpy()),
-            "change": mean_test((after - level[stages[0]]).to_numpy())}
+            "one_way": mean_test(net[list(stages)].mean(axis=1).to_numpy()),
+            "one_way_share": float(masks["benchmark only"].sum() / (masks["benchmark only"] | masks["rubric only"]).sum()),
+            "change": mean_test((either[list(stages[1:])].mean(axis=1) - either[stages[0]]).to_numpy())}
 
 
 def answer_codes():
