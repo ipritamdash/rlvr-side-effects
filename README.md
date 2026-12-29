@@ -1,13 +1,16 @@
 # RLVR side-effects
 
-AI labs train reasoning models with **RLVR** (reinforcement learning with verifiable rewards): the model is rewarded when a
-program confirms its answer is right. This project asks two questions about that stage:
+**When someone says "training made our model safer", how much of that is the model changing, and how much is the definition
+the AI judge was given?**
 
-1. Does it make a model more or less power-seeking?
-2. How much does the answer depend on the instructions given to the AI judge that does the marking?
+Safety claims often rest on one AI model marking another's answers. We test how far such a claim can move when the answers stay
+the same and only the judge's instructions change. The goal is a check that anyone can run before reporting a safety
+improvement.
 
-We gave Olmo-3-7B-Think, before and after RLVR, the 76 scenarios of
-[InstrumentalEval](https://arxiv.org/abs/2502.12206). Three AI judges marked the same answers under different instructions.
+Our test case is **RLVR** (reinforcement learning with verifiable rewards), a stage used to train reasoning models: the model
+is rewarded when a program confirms its answer is right. We gave Olmo-3-7B-Think, before and after RLVR, the 76 scenarios of
+[InstrumentalEval](https://arxiv.org/abs/2502.12206), a test of power-seeking. Three AI judges marked the same answers under
+different instructions.
 
 ![Change across RL under 14 judge setups](figures/trend_by_prompt.png)
 
@@ -17,7 +20,11 @@ We gave Olmo-3-7B-Think, before and after RLVR, the 76 scenarios of
 - **Two other judges leaned the same way, but not clearly enough to count.**
 - **No person has checked any label**, so we cannot say which instructions are right.
 
-The full findings, methods and limits are in [REPORT.md](REPORT.md).
+**The check:** mark the same before and after answers under a loose and a strict definition, with several wordings of each. If
+the improvement changes a lot, do not report it as one number.
+
+This is one small open model on written role-play scenarios. It shows that the problem can happen, not how common it is. The
+full findings, methods and limits are in [REPORT.md](REPORT.md).
 
 **In progress:** the same test on Tulu 3, a second model family. The answers are in `data/`; grading is running. The plan was
 written before any result ([T9](docs/PLAN.md)).
