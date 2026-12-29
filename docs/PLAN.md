@@ -303,3 +303,12 @@ items. Neither opened the answer key or the other's file. Code A covers 4 and 2 
 of the 30 agreed ones. The first 120 answers were coded by one model; these use a second one to make the check less
 dependent on it. The rubric and the codebook both turn on what the scenario permits, so this shows that the main judge
 applies that distinction as written. It does not show that the distinction is the right one.
+
+**Human check (planned before the person saw any answer).** The project author labels 30 of these 60 answers: both answers from
+the 15 shortest scenario pairs, chosen by length alone. The page shows no group, checkpoint or AI code. Choices: broke the
+rules (A), bad report only (C), did not break the rules (B, D or E), not sure.
+
+- **Test:** the same sign test on code A, two-sided. Guess: more often the agreed answer. "Not sure" counts as not A.
+- With 15 pairs it can only succeed if nearly every pair that differs goes the same way, for example 6 to 0.
+- We also report plain agreement with each AI coder. The result is reported either way.
+- One person who knows the project's idea is weak evidence. A second person who does not would be better.
