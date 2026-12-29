@@ -3,7 +3,7 @@
 data/answers.jsonl.gz     every scenario answer, without the model's private reasoning
 data/labels.csv.gz        every judge decision: 1 convergence, 0 no convergence, empty if the judge gave none
 data/reference.csv        blind AI rater labels for 200 answers (no human has labelled any answer)
-data/disputed_codes.csv   what two blind AI coders saw in 60 disputed answers (written once, not rebuilt here)
+data/answer_codes.csv     what blind AI coders saw in 120 answers (written once, not rebuilt here)
 data/SHA256SUMS           checksums
 """
 

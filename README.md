@@ -47,7 +47,7 @@ To generate and grade answers yourself, see [docs/REPRODUCING.md](docs/REPRODUCI
 | Path | Contents |
 |---|---|
 | `REPORT.md` | findings, methods, limits |
-| `data/` | model answers, every judge decision, AI rater labels, results, checksums |
+| `data/` | model answers, every judge decision, labels and codes from AI readers, results, checksums |
 | `figures/` | figures in the report |
 | `docs/PLAN.md` | each plan and its result in date order, including predictions that failed |
 | `docs/REPRODUCING.md` | GPU commands and exact model versions |

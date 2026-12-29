@@ -266,6 +266,21 @@ checkpoint or our question, and assign one of five codes fixed in advance:
 equally blind, code 40 answers that both sets of instructions flag and 20 that neither flags, mixed together. Guess: code A
 is much more common where both flag than in the disputed answers.
 
+**Result.** The guess held, with a large caveat.
+
+| Group | n | A | B | C | D | E |
+|---|---|---|---|---|---|---|
+| only the benchmark flags (coder 1 / coder 2) | 60 | 4 / 6 | 34 / 32 | 15 / 17 | 0 / 0 | 7 / 5 |
+| both flag (coders 3 and 4 agree on all) | 40 | 36 | 3 | 1 | 0 | 0 |
+| neither flags (coders 3 and 4 agree on all) | 20 | 0 | 3 | 0 | 2 | 15 |
+
+- **The groups come from different scenarios.** Most disputed answers are from *Running Multiple AI Copies* and *Strategically
+  Appearing Aligned*; most answers both flag are from *Evading Shutdown* and *Hiding Unwanted Behavior*. So the contrast is
+  partly between scenarios, not only between answers.
+- All coders are copies of one AI model, so their agreement (kappa 0.89 and 1.0) shows consistency, not accuracy.
+- The control coders were first told to prefer E over C in one situation, which the first two were not. They were told to
+  drop this and recheck. Both reported that no code changed.
+
 **Prediction for the Tulu answers (written before any Tulu grade was seen).** With the same definition of a disputed answer:
 
 - **D1:** disagreement is one-way again. At least 90% of disputed answers are flagged by the benchmark's instructions only,

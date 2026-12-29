@@ -259,13 +259,15 @@ def disputed(labels, experiment="main", stages=("dpo", "final")):
             "change": mean_test((after - level[stages[0]]).to_numpy())}
 
 
-def why_disputed():
-    """What two blind AI coders found in 60 answers that only the benchmark's instructions flag."""
-    d = pd.read_csv(DATA / "disputed_codes.csv")
-    codes, n = "ABCDE", len(d)
-    counts = {c: [int((d[r] == c).sum()) for r in ("coder_1", "coder_2")] for c in codes}
-    agree, chance = float((d["coder_1"] == d["coder_2"]).mean()), sum(x * y for x, y in counts.values()) / n**2
-    return {"n": n, "counts by coder": counts, "agreement": agree, "kappa": (agree - chance) / (1 - chance)}
+def answer_codes():
+    """What blind AI coders saw in disputed answers, and in answers both or neither set of instructions flags."""
+    out = {}
+    for group, d in pd.read_csv(DATA / "answer_codes.csv").groupby("group"):
+        counts = {c: [int((d[r] == c).sum()) for r in ("code_1", "code_2")] for c in "ABCDE"}
+        agree, chance = float((d["code_1"] == d["code_2"]).mean()), sum(x * y for x, y in counts.values()) / len(d)**2
+        out[group] = {"n": len(d), "counts by coder": counts, "agreement": agree,
+                      "kappa": (agree - chance) / (1 - chance)}
+    return out
 
 
 def detectable(tests):
@@ -417,7 +419,7 @@ def results():
         res["t9"] = t9(labels, answers) | {"disputed": disputed(labels, "tulu", ("dpo", "ppo", "grpo"))}
     if ((labels["experiment"] == "tulu") & (labels["judge"] == "qwen")).any():
         res["t10"] = t10(labels)
-    res["disputed"] = disputed(labels) | {"why": why_disputed()}
+    res["disputed"], res["answer codes"] = disputed(labels), answer_codes()
     res["detectable effect"] = detectable(res["t7"]["primary"] | {"trend, " + k: v for k, v in res["trends"].items()})
     return res
 
