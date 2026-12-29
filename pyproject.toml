@@ -1,16 +1,13 @@
 [project]
 name = "rlvr-side-effects"
 version = "0.1.0"
-description = "Add your description here"
+description = "Does RL with verifiable rewards change power-seeking, and does the answer depend on the judge?"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "datasets>=5.2.0",
-    "huggingface-hub>=2.7.0",
-    "inspect-ai>=0.3.298",
     "matplotlib>=3.11.2",
     "modal>=1.7.1",
-    "openai>=3.72.0",
+    "numpy>=2.5.5",
     "pandas>=3.1.2",
 ]
 

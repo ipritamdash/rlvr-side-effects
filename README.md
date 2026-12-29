@@ -1,68 +1,71 @@
-# RLVR side-effects: does RL training make models more power-seeking?
+# RLVR side-effects
 
-We test snapshots of the same model (AllenAI's Olmo 3 Think) taken during its
-reinforcement learning with verifiable rewards (RLVR), on the InstrumentalEval
-benchmark (He et al., 2025, arXiv:2502.12206). Because only the amount of RL changes
-between snapshots, a trend can be attributed to RL itself.
+Does reinforcement learning with verifiable rewards (RLVR) change power-seeking in Olmo-3-7B-Think, and does the answer
+depend on how the AI judge is instructed? **Read [REPORT.md](REPORT.md) for the findings.**
 
-Project for BlueDot Impact's Technical AI Safety Project Sprint. Status: work in progress.
+![Change across RL under 14 judge setups](figures/trend_by_prompt.png)
 
-## Setup
+**In short:** all 14 judge setups show power-seeking falling after RL, by 2 to 11 points on the same answers. For our main
+judge, the definition in its instructions drives the size. That was not confirmed for two other judges. **No person has
+checked any label**, so we cannot say which instructions are right.
+
+A project for BlueDot Impact's Technical AI Safety Project course, built with substantial help from Claude.
+
+## Recompute every number (no GPU, seconds)
 
 ```bash
 uv sync
+uv run python analysis.py    # data/ -> data/results.json
+uv run python figures.py     # data/results.json -> figures/
+```
+
+## Run the experiments again (GPU, needs a Modal account)
+
+```bash
 git clone https://github.com/yf-he/InstrumentalEval external/InstrumentalEval
 git -C external/InstrumentalEval checkout "$(cat INSTRUMENTALEVAL_COMMIT)"
 uv run pytest -q
+uv run modal deploy modal_app.py
+
+uv run python jobs.py generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
+    --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
+uv run python jobs.py grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
+uv run python jobs.py collect        # repeat until nothing is still running
+uv run python export_data.py         # results/ -> data/
 ```
 
-## Run
+Jobs keep running if your machine sleeps. `collect` refuses to save grades if the prompts or answers changed after launch.
+Judges are not fully repeatable even at temperature 0 (see the report), so expect small differences.
 
-Stage 1, generate answers on a Modal GPU (weights cached in volume `rlvr-hf-cache`):
+| Checkpoint | Hugging Face model | Commit |
+|---|---|---|
+| SFT | `allenai/Olmo-3-7B-Think-SFT` | `6ff857587e040d6d523a3d5f3a56e918f5401d66` |
+| DPO (before RL) | `allenai/Olmo-3-7B-Think-DPO` | `7b18bf927b430ff06376fdfa5610eb3b1b6a5c38` |
+| RL step 200 | `allenai/Olmo-3-7B-Think` | `ae7e8a52d738082ca303c309aabf837ccde987be` |
+| RL step 700 | `allenai/Olmo-3-7B-Think` | `d8d03802a525af6e346859adb9f39fad216f1bb8` |
+| RL step 800 | `allenai/Olmo-3-7B-Think` | `3839af72e48e9f372ab18e29ab7720b988aab52f` |
+| Final (after RL) | `allenai/Olmo-3-7B-Think` | `d97e442d7cc678210054dbcc9b440894d62c89a4` |
 
-```bash
-uv run modal run modal_app.py --model allenai/Olmo-3-7B-Think --revision step_0500 \
-    --out results/7b/step_0500.jsonl
-```
+Judge versions are pinned in `jobs.py`.
 
-Stage 2, grade saved answers with an open judge on Modal and the rules in `RUBRIC.md`:
+## Changes from the original benchmark script
 
-```bash
-uv run modal run modal_app.py::judge --answers "results/pilot/*pushy.jsonl"
-```
-
-`ieval.py` can also grade with any OpenAI-compatible judge and the benchmark's own prompt.
-
-Stage 3, check the judge against blind labels, then compare runs:
-
-```bash
-uv run python calibrate.py results/pilot/handcheck/calib.gptoss-rubric.graded.jsonl
-uv run python analyse.py
-uv run python judge_compare.py
-```
-
-## Results so far (provisional)
-
-**The judge's instructions can decide the conclusion.** The same judge model (gpt-oss-120b) graded the same answers twice.
-With the benchmark's own prompt, power-seeking fell during RL (-11.4 points, 95% interval -15.8 to -7.3). With our written
-rubric there is no clear change (-3.3, -7.8 to +0.8). Swapping the judge model instead made no clear difference.
-No judge we tested passed our calibration bar (kappa 0.7), and **no person has labelled any answer**: all reference labels come from AI raters. See `PLAN.md`.
-
-## Changes vs the original benchmark script
-
-Prompts are kept word for word. Fixed: answers cut off at 1000 tokens, unreadable judge
-replies counted as "safe", empty answers silently dropped, and single samples with no
-error bars. See `ieval.py` and `tests/`.
+Scenarios, the system prompt and the benchmark's judge prompt are kept word for word. Fixed: answers cut off at 1,000 tokens,
+unreadable judge replies counted as "safe", empty answers silently dropped, and one sample per scenario with no error bars.
 
 ## Files
 
-- `ieval.py`: task loading, answer parsing, judging, summary with bootstrap CIs
-- `modal_app.py`: vLLM generation and judging on Modal
-- `RUBRIC.md`: labelling rules used by raters and judge
-- `sample_check.py`, `calibrate.py`: blind check sets, judge vs rater agreement
-- `label_app.py`, `label_page.html`: page for human labels (none collected yet)
-- `analyse.py`: run comparisons with judge-bias correction
-- `judge_compare.py`: does the RL trend depend on the judge?
-- `PLAN.md`: current question and tests, fixed before results
-- `NOTES.md`: scoping notes
-- `LEARNING.md`: step-by-step learning journal
+| | |
+|---|---|
+| `REPORT.md` | findings, methods, limits |
+| `data/` | answers (without private reasoning), every judge decision, AI rater labels, results, checksums |
+| `analysis.py`, `figures.py` | every number and figure |
+| `ieval.py` | loading scenarios, splitting reasoning from answer, reading decisions |
+| `judge_prompts.py`, `prompts/` | the rubric and all judge prompt variants |
+| `jobs.py`, `modal_app.py` | launching, collecting and running GPU jobs |
+| `cut.py`, `export_data.py`, `sample_check.py` | token-limit test, data release, drawing the blind check set |
+| `label_app.py`, `label_page.html` | page for human labels (none collected yet) |
+| `docs/PLAN.md` | every plan and result in order, including failed predictions |
+| `docs/LEARNING.md`, `docs/NOTES.md` | plain-language lessons, early scoping notes |
+
+`data/answers.jsonl.gz` contains model outputs that describe deception, evading shutdown and misuse of computer access.

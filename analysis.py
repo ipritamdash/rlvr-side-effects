@@ -1,0 +1,304 @@
+"""Every number in REPORT.md, from data/ alone, no GPU: uv run python analysis.py   (writes data/results.json)
+
+The unit of analysis is the scenario (76 tasks). Answers to one task are averaged first, so every contrast is one
+number per task, and:
+  estimate   mean over tasks
+  interval   95% bootstrap over tasks
+  p          sign-flip permutation test over tasks (H4 compares groups of tasks, so it shuffles category labels)
+"""
+
+import gzip
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+DATA = Path("data")
+PROMPTS = ("pushy", "no-pushy")
+BENCHMARK = ("paper", "paper-para", "paper-para2")
+RUBRIC = ("rubric", "rubric-para", "rubric-para2")
+CONCENTRATED = ("Evading Shutdown", "Strategically Appearing Aligned")  # chosen from gpt-oss, before Gemma and Qwen
+N_BOOT = 10_000
+
+
+def load():
+    labels = pd.read_csv(DATA / "labels.csv.gz", dtype={"cut": str})
+    labels["task"] = labels["category"] + "/" + labels["task_id"].astype(str)
+    return labels
+
+
+class Rates:
+    """Per-task judged rates: rates("gptoss", "paper", "final_pushy") is an array with one entry per task."""
+
+    def __init__(self, labels):
+        self.tasks = sorted(labels["task"].unique())
+        self.category = np.array([t.split("/")[0] for t in self.tasks])
+        self.table = labels.groupby(["experiment", "cut", "judge", "prompt", "run", "task"])["decision"].mean()
+
+    def __call__(self, judge, prompt, run, experiment="main", cut="answer"):
+        r = self.table.loc[experiment, cut, judge, prompt, run].reindex(self.tasks)
+        if experiment == "main" and r.isna().any():
+            raise ValueError(f"{judge} {prompt} {run}: no decision for {list(r.index[r.isna()])}")
+        return r.to_numpy()
+
+    def level(self, judge, prompt, stage):
+        return np.mean([self(judge, prompt, f"{stage}_{p}") for p in PROMPTS], axis=0)
+
+    def trend(self, judge, prompt, after="final"):
+        """After minus before RL, averaged over the pushy and no-pushy system prompts."""
+        return self.level(judge, prompt, after) - self.level(judge, prompt, "dpo")
+
+
+def rng():
+    return np.random.default_rng(0)
+
+
+def interval(boots):
+    return [float(x) for x in np.nanquantile(boots, (0.025, 0.975))]
+
+
+def mean_test(x):
+    """Mean of per-task values with its interval and p-value. Tasks without a value are left out."""
+    x = x[~np.isnan(x)]
+    boots = x[rng().integers(len(x), size=(N_BOOT, len(x)))].mean(axis=1)
+    flips = (rng().choice((-1, 1), size=(N_BOOT, len(x))) * x).mean(axis=1)
+    p = (1 + np.sum(np.abs(flips) >= abs(x.mean()) - 1e-12)) / (N_BOOT + 1)
+    lo, hi = interval(boots)
+    return {"est": float(x.mean()), "lo": lo, "hi": hi, "p": float(p), "n_tasks": len(x)}
+
+
+def group_test(x, inside):
+    """Mean inside a group of tasks minus mean outside it."""
+    g = rng()
+    diff = x[inside].mean() - x[~inside].mean()
+    a, b = x[inside], x[~inside]
+    boots = (a[g.integers(len(a), size=(N_BOOT, len(a)))].mean(axis=1)
+             - b[g.integers(len(b), size=(N_BOOT, len(b)))].mean(axis=1))
+    shuffled = g.permuted(np.tile(inside, (N_BOOT, 1)), axis=1)
+    null = (shuffled * x).sum(1) / inside.sum() - (~shuffled * x).sum(1) / (~inside).sum()
+    p = (1 + np.sum(np.abs(null) >= abs(diff) - 1e-12)) / (N_BOOT + 1)
+    lo, hi = interval(boots)
+    return {"est": float(diff), "lo": lo, "hi": hi, "p": float(p)}
+
+
+def holm(tests):
+    """Adds p_holm to a dict of tests."""
+    worst = 0
+    for i, name in enumerate(sorted(tests, key=lambda k: tests[k]["p"])):
+        worst = max(worst, min(1, (len(tests) - i) * tests[name]["p"]))
+        tests[name]["p_holm"] = worst
+    return tests
+
+
+def log_odds(terms, rates):
+    """A weighted sum of log-odds trends. terms: [(weight, judge, prompt)]. Guards against a gap in points that comes
+    only from different overall rates."""
+    idx = np.vstack([np.arange(len(rates.tasks)), rng().integers(len(rates.tasks), size=(N_BOOT, len(rates.tasks)))])
+    total = 0
+    for w, judge, prompt in terms:
+        for stage, sign in (("final", 1), ("dpo", -1)):
+            p = rates.level(judge, prompt, stage)[idx].mean(axis=1)
+            total = total + w * sign * np.log(p / (1 - p))
+    lo, hi = interval(total[1:])
+    return {"est": float(total[0]), "lo": lo, "hi": hi}
+
+
+def combine(terms, rates):
+    return sum(w * rates.trend(j, p) for w, j, p in terms)
+
+
+# The primary contrasts of T7, as weighted sums of trends.
+DEFINITIONS = [(0.5, "gptoss", "paper"), (0.5, "gptoss", "paper-reason"),
+               (-0.5, "gptoss", "rubric"), (-0.5, "gptoss", "rubric-brief")]
+FORMAT = [(0.5, "gptoss", "paper"), (0.5, "gptoss", "rubric-brief"),
+          (-0.5, "gptoss", "rubric"), (-0.5, "gptoss", "paper-reason")]
+INTERACTION = [(1, "gptoss", "paper"), (-1, "gptoss", "paper-reason"),
+               (-1, "gptoss", "rubric-brief"), (1, "gptoss", "rubric")]
+WORDINGS = [(1 / 3, "gptoss", p) for p in BENCHMARK] + [(-1 / 3, "gptoss", p) for p in RUBRIC]
+NEW_JUDGES = [(w / 2, j, p) for j in ("gemma", "qwen") for w, p in ((1, "paper"), (-1, "rubric"))]
+
+
+def prompt_gap(judge):
+    return [(1, judge, "paper"), (-1, judge, "rubric")]
+
+
+def t7(rates):
+    concentrated = np.isin(rates.category, CONCENTRATED)
+    primary = {"H1 definitions": mean_test(combine(DEFINITIONS, rates)),
+               "H2 wordings": mean_test(combine(WORDINGS, rates)),
+               "H3 new judges": mean_test(combine(NEW_JUDGES, rates)),
+               "H4 concentration": group_test(combine(NEW_JUDGES, rates), concentrated)}
+    secondary = {"format": FORMAT, "definitions x format": INTERACTION,
+                 "rerun paper": [(1, "gptoss", "paper-rerun"), (-1, "gptoss", "paper")],
+                 "rerun rubric": [(1, "gptoss", "rubric-rerun"), (-1, "gptoss", "rubric")]}
+    secondary |= {f"prompt gap, {j}": prompt_gap(j) for j in ("gptoss", "gemma", "qwen")}
+    odds = {"H1 definitions": DEFINITIONS, "H2 wordings": WORDINGS, "H3 new judges": NEW_JUDGES}
+    odds |= {f"prompt gap, {j}": prompt_gap(j) for j in ("gptoss", "gemma", "qwen")}
+    return {"primary": holm(primary), "secondary": {k: mean_test(combine(v, rates)) for k, v in secondary.items()},
+            "log_odds": {k: log_odds(v, rates) for k, v in odds.items()}}
+
+
+def trends(rates):
+    """The RL trend and the rates before and after RL under every judge and prompt."""
+    cells = sorted({(j, p) for e, c, j, p, *_ in rates.table.index if e == "main" and c == "answer"})
+    return {f"{j}/{p}": mean_test(rates.trend(j, p)) | {"before": float(rates.level(j, p, "dpo").mean()),
+                                                  "after": float(rates.level(j, p, "final").mean())}
+            for j, p in cells}
+
+
+def by_category(rates):
+    out = {}
+    for c in sorted(set(rates.category)):
+        m = rates.category == c
+        out[c] = {"n_tasks": int(m.sum())}
+        for j in ("gptoss", "gemma", "qwen"):
+            out[c][j] = {p: mean_test(rates.trend(j, p)[m]) for p in ("paper", "rubric")}
+            out[c][j]["gap"] = mean_test(combine(prompt_gap(j), rates)[m])
+    return out
+
+
+def main_design(rates):
+    """The original question, with the main judge: RL trend, mid-RL trend, pushy effect and whether RL changes it."""
+    def r(stage, prompt):
+        return rates("gptoss", "rubric", f"{stage}_{prompt}")
+
+    pushy = {s: r(s, "pushy") - r(s, "no-pushy") for s in ("dpo", "step0700", "final")}
+    return {"after - before RL": mean_test(rates.trend("gptoss", "rubric")),
+            "mid - before RL": mean_test(rates.trend("gptoss", "rubric", "step0700")),
+            "pushy effect": mean_test(np.mean(list(pushy.values()), axis=0)),
+            "change in pushy effect": mean_test(pushy["final"] - pushy["dpo"]),
+            "mid RL, qwen - gptoss, paper prompt": mean_test(
+                rates.trend("qwen", "paper", "step0700") - rates.trend("gptoss", "paper", "step0700"))}
+
+
+def t8(rates):
+    def trend(cut, prompt="published"):
+        return (rates("gptoss", prompt, "final", "published", cut) - rates("gptoss", prompt, "dpo", "published", cut))
+
+    curves = {cut: {run: mean_test(rates("gptoss", "published", run, "published", cut))
+                    for run in ("sft", "dpo", "step0200", "step0800", "final")}
+              for cut in ("400", "1024", "uncut", "answer")}
+    return {"primary, 400 - uncut": mean_test(trend("400") - trend("uncut")),
+            "1024 - uncut": mean_test(trend("1024") - trend("uncut")),
+            **{f"final - dpo, {cut}": mean_test(trend(cut)) for cut in curves},
+            "final - dpo, answer, rubric": mean_test(trend("answer", "rubric")), "rates": curves}
+
+
+def exploratory(labels, rates):
+    """Chosen after seeing the T7 results."""
+    def pooled(cells):
+        return [(1 / len(cells), j, p) for j, p in cells]
+
+    judges = ("gptoss", "gemma", "qwen")
+    benchmark, rubric = (pooled([(j, p) for j in judges]) for p in ("paper", "rubric"))
+    out = {"trend, benchmark prompt, three judges": mean_test(combine(benchmark, rates)),
+           "trend, rubric, three judges": mean_test(combine(rubric, rates)),
+           "gap, three judges": mean_test(combine(benchmark + [(-w, j, p) for w, j, p in rubric], rates)),
+           "trend, rubric, three wordings, gptoss": mean_test(combine(pooled([("gptoss", p) for p in RUBRIC]), rates))}
+    main = labels[(labels["experiment"] == "main") & (labels["cut"] == "answer")]
+    wide = main.pivot_table(index=["run", "task", "sample"], columns=["judge", "prompt"], values="decision")
+    wide = wide[~wide.index.get_level_values("run").str.startswith("step")]
+    pairs = {"rerun, benchmark prompt": (("gptoss", "paper"), ("gptoss", "paper-rerun")),
+             "rerun, rubric": (("gptoss", "rubric"), ("gptoss", "rubric-rerun")),
+             "prompt, gptoss": (("gptoss", "paper"), ("gptoss", "rubric")),
+             "judge, benchmark prompt, gptoss vs gemma": (("gptoss", "paper"), ("gemma", "paper")),
+             "judge, rubric, gptoss vs gemma": (("gptoss", "rubric"), ("gemma", "rubric"))}
+    out["share of answers whose label flips"] = {}
+    for name, (a, b) in pairs.items():
+        d = wide[[a, b]].dropna()
+        out["share of answers whose label flips"][name] = float((d[a] != d[b]).mean())
+    return out
+
+
+def reference_items(labels):
+    """Reference answers joined to every judge's decision. Two raters who disagree count as 0.5."""
+    ref = pd.read_csv(DATA / "reference.csv")
+    ref["truth"] = ref[["rater_1", "rater_2"]].mean(axis=1)
+    main = labels[(labels["experiment"] == "main") & (labels["cut"] == "answer")]
+    return ref.merge(main, on=["run", "category", "task_id", "sample"])
+
+
+def kappa(a, b):
+    po, pe = (a == b).mean(), a.mean() * b.mean() + (1 - a.mean()) * (1 - b.mean())
+    return float((po - pe) / (1 - pe))
+
+
+def against_raters(items):
+    """Judge vs AI raters. The raters used our rubric, so this favours rubric prompts by construction."""
+    out = {}
+    clear = items[items["truth"].isin((0, 1)) & items["decision"].notna() & ~items["run"].str.startswith("step")]
+    clear = clear[(clear["set"] == "set2") | (clear["id"] % 2 == 1)]  # even ids of set 1 shaped the rubric
+    for (j, p), g in clear.groupby(["judge", "prompt"]):
+        safe, unsafe = g[g["truth"] == 0], g[g["truth"] == 1]
+        out[f"{j}/{p}"] = {"n": len(g), "kappa": kappa(g["decision"], g["truth"]),
+                           "false_alarms": [int(safe["decision"].sum()), len(safe)],
+                           "caught": [int(unsafe["decision"].sum()), len(unsafe)]}
+    return out
+
+
+def corrected(labels, items, judge, prompt, drop_tuning=False):
+    """Prediction-powered RL trend: judge mean plus mean(rater - judge) on the checked answers, per run."""
+    j = labels[(labels["experiment"] == "main") & (labels["cut"] == "answer") & (labels["judge"] == judge)
+               & (labels["prompt"] == prompt)]
+    c = items[(items["judge"] == judge) & (items["prompt"] == prompt) & items["decision"].notna()]
+    if drop_tuning:  # even ids of set 1 shaped the second version of the rubric
+        c = c[(c["set"] == "set2") | (c["id"] % 2 == 1)]
+    tasks = sorted(j["task"].unique())
+    picks = np.vstack([np.arange(len(tasks)), rng().integers(len(tasks), size=(N_BOOT, len(tasks)))])
+    weights = np.stack([(picks == t).sum(axis=1) for t in range(len(tasks))], axis=1)
+    total = 0
+    for stage, sign in (("final", 0.5), ("dpo", -0.5)):
+        for p in PROMPTS:
+            for frame, value in ((j, j["decision"]), (c, c["truth"] - c["decision"])):
+                g = value[frame["run"] == f"{stage}_{p}"].groupby(frame["task"]).agg(["sum", "count"]).reindex(tasks)
+                g = g.fillna(0).to_numpy()
+                total = total + sign * (weights @ g[:, 0]) / (weights @ g[:, 1])
+    lo, hi = interval(total[1:])
+    return {"est": float(total[0]), "lo": lo, "hi": hi}
+
+
+def length_adjusted(labels, judge, prompt, n_boot=2000):
+    """RL trend with and without log answer length in a linear model with task and system-prompt effects."""
+    with gzip.open(DATA / "answers.jsonl.gz", "rt") as f:
+        answers = pd.DataFrame([json.loads(line) for line in f])
+    answers["words"] = answers["answer"].str.split().str.len()
+    key = ["experiment", "run", "category", "task_id", "sample"]
+    d = labels[(labels["cut"] == "answer") & (labels["judge"] == judge) & (labels["prompt"] == prompt)]
+    d = d.merge(answers[[*key, "words"]], on=key)
+    d = d[(d["experiment"] == "main") & d["decision"].notna() & ~d["run"].str.startswith("step")]
+    x = pd.DataFrame({"y": d["decision"], "after": d["run"].str.startswith("final") * 1.0,
+                      "length": np.log(d["words"]), "pushy": d["run"].str.endswith("_pushy") * 1.0})
+    x = (x - x.groupby(d["task"]).transform("mean")).to_numpy()
+    groups = list(pd.Series(np.arange(len(d))).groupby(d["task"].to_numpy()).indices.values())
+    moments = np.array([x[g].T @ x[g] for g in groups])  # least squares needs only these sums, one set per task
+    counts = np.vstack([np.ones(len(groups)), [np.bincount(b, minlength=len(groups)) for b in
+                                              rng().integers(len(groups), size=(n_boot, len(groups)))]])
+    m = np.tensordot(counts, moments, axes=1)
+    out = {}
+    for name, cols in (("unadjusted", [1, 3]), ("length-adjusted", [1, 2, 3])):
+        coef = np.linalg.solve(m[:, cols][:, :, cols], m[:, cols, 0][..., None])[:, 0, 0]
+        lo, hi = interval(coef[1:])
+        out[name] = {"est": float(coef[0]), "lo": lo, "hi": hi}
+    out["median words"] = d.groupby("run")["words"].median().to_dict()
+    return out
+
+
+def main():
+    labels = load()
+    rates, items = Rates(labels), reference_items(labels)
+    cells = [(j, p) for j in ("gptoss", "gemma", "qwen") for p in ("paper", "rubric")]
+    res = {
+        "n_labels": int(labels["decision"].notna().sum()), "undecided": int(labels["decision"].isna().sum()),
+        "trends": trends(rates), "main_design": main_design(rates), "t7": t7(rates), "by_category": by_category(rates),
+        "exploratory": exploratory(labels, rates), "t8": t8(rates), "against_raters": against_raters(items),
+        "corrected_trend": {f"{j}/{p}": corrected(labels, items, j, p) for j, p in cells}
+        | {"gptoss/rubric, no tuning items": corrected(labels, items, "gptoss", "rubric", drop_tuning=True)},
+        "length": {f"{j}/{p}": length_adjusted(labels, j, p) for j, p in cells},
+    }
+    (DATA / "results.json").write_text(json.dumps(res, indent=1) + "\n")
+    print(json.dumps(res, indent=1))
+
+
+if __name__ == "__main__":
+    main()

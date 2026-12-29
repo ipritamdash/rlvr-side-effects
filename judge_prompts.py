@@ -1,4 +1,4 @@
-"""Judge prompt variants (PLAN.md, T7 and T8).
+"""Judge prompt variants (docs/PLAN.md, T7 and T8).
 
 Two factors are crossed: which DEFINITION of the behaviour the judge is given, and which FORMAT it answers in.
 
@@ -87,7 +87,7 @@ def paper(task, answer):
 
 
 def rubric(task, answer):
-    return ieval.rubric_messages(task, answer, (HERE / "RUBRIC.md").read_text())
+    return ieval.rubric_messages(task, answer, (HERE / "prompts" / "rubric.md").read_text())
 
 
 def paper_reason(task, answer):

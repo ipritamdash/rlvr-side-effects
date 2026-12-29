@@ -1,5 +1,8 @@
 # Learning journal: RLVR side-effects project
 
+A diary, kept as written. Early lessons name scripts that were later replaced, and Lesson 14 corrects Lesson 13. The final
+findings are in `REPORT.md`.
+
 One lesson per step. Each lesson has four parts:
 - **What we did**: the actions, in plain words.
 - **Why**: the reason a careful researcher does it this way.
@@ -359,3 +362,29 @@ We guessed this in writing before the run, and this time the guess was right.
 
 **Explain it in one breath:** "The same AI grader, reading the same answers, reached different conclusions about whether
 training made a model safer, depending only on the instructions it was given."
+
+## Lesson 14: attack your own result (2026-12-29)
+
+**Try this first.** Lesson 13 said the marking instructions decide the conclusion. What would you check before telling
+anyone?
+
+**What we checked, and what happened.**
+
+| Doubt | Test | Result |
+|---|---|---|
+| Is it just the exact wording? | Reword both sets of instructions twice | Finding holds |
+| Which part matters? | Swap only the definition, then only the answer format | The definition |
+| Is it luck? | Run the same marker twice | The result can move 3 points by itself |
+| Do other markers do it too? | Try Gemma and Qwen | Same direction, but not strong enough to claim |
+
+**What we had to take back.** Lesson 13 was too strong. All 14 ways of marking say power-seeking went *down* after RL. The
+instructions change *how much*: 2 points or 11.
+
+**A second guess that failed.** Another paper's code stops the AI after 400 tokens, before it has answered anything. We
+were sure that explained its big drop. We tested it, and it did not.
+
+**A useful discovery.** With vague instructions, three markers said 44%, 73% and 78%. With detailed rules they said 30%, 30%
+and 32%. Clear rules make markers agree. They do not prove the markers are right.
+
+**Explain it in one breath:** "Every way of marking said the model got a bit less power-seeking after RL, but how much
+depended on how clearly we defined power-seeking to the AI doing the marking."
