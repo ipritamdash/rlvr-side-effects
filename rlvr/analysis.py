@@ -224,6 +224,38 @@ def t9(labels, answers):
             "pushy effect": mean_test(pushy), "R1 minus the Olmo gap": mean_test(gap - combine(WORDINGS, olmo))}
 
 
+def t10(labels):
+    """Do Gemma and Qwen show the instruction effect on the new Tulu answers? Written before any Tulu grade was seen."""
+    rates, olmo = Rates(labels, "tulu"), Rates(labels)
+
+    def both_runs(terms):
+        return (combine(terms, rates, "ppo") + combine(terms, rates, "grpo")) / 2
+
+    tulu = both_runs(NEW_JUDGES)
+    return {"primary": mean_test(tulu), "pooled with Olmo": mean_test((tulu + combine(NEW_JUDGES, olmo)) / 2),
+            "each judge": {j: mean_test(both_runs(prompt_gap(j))) for j in ("gemma", "qwen")},
+            "no-pushy prompt only": mean_test(np.mean([combine(NEW_JUDGES, Rates(labels, "tulu", ("no-pushy",)), run)
+                                                       for run in ("ppo", "grpo")], axis=0))}
+
+
+def disputed(labels):
+    """Answers on which gpt-oss is unanimous over three wordings, but the two sets of instructions disagree."""
+    d = labels[(labels["experiment"] == "main") & (labels["cut"] == "answer") & (labels["judge"] == "gptoss")
+               & labels["prompt"].isin(BENCHMARK + RUBRIC) & ~labels["run"].str.startswith("step")]
+    d = d.assign(stage=d["run"].str.split("_").str[0])
+    votes = d.pivot_table(index=["stage", "run", "task", "sample"], columns="prompt", values="decision").dropna()
+    b, r = votes[list(BENCHMARK)].sum(axis=1), votes[list(RUBRIC)].sum(axis=1)
+    out = {"answers": len(votes)}
+    for name, mask in (("benchmark only", (b == 3) & (r == 0)), ("rubric only", (b == 0) & (r == 3))):
+        out[name] = {s: int(mask[mask.index.get_level_values("stage") == s].sum()) for s in ("dpo", "final")}
+    return out
+
+
+def detectable(tests):
+    """The true effect each test would find 80% of the time at p < 0.05: 2.8 standard errors."""
+    return {k: 2.8 * (t["hi"] - t["lo"]) / 3.92 for k, t in tests.items()}
+
+
 def exploratory(labels, rates):
     """Chosen after seeing the T7 results."""
     def pooled(cells):
@@ -366,6 +398,10 @@ def results():
     }
     if (labels["experiment"] == "tulu").any():  # answers are released, grades are pending
         res["t9"] = t9(labels, answers)
+    if ((labels["experiment"] == "tulu") & (labels["judge"] == "qwen")).any():
+        res["t10"] = t10(labels)
+    res["disputed"] = disputed(labels)
+    res["detectable effect"] = detectable(res["t7"]["primary"] | {"trend, " + k: v for k, v in res["trends"].items()})
     return res
 
 

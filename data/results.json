@@ -1333,5 +1333,36 @@
     "final_pushy": 358.0
    }
   }
+ },
+ "disputed": {
+  "answers": 1519,
+  "benchmark only": {
+   "dpo": 181,
+   "final": 147
+  },
+  "rubric only": {
+   "dpo": 0,
+   "final": 1
+  }
+ },
+ "detectable effect": {
+  "H1 definitions": 0.053101503759398504,
+  "H2 wordings": 0.04981986215538836,
+  "H3 new judges": 0.05404135338345865,
+  "H4 concentration": 0.11521313364055297,
+  "trend, gemma/paper": 0.05545112781954887,
+  "trend, gemma/rubric": 0.05545112781954886,
+  "trend, gptoss/paper": 0.06017387218045113,
+  "trend, gptoss/paper-para": 0.05263157894736843,
+  "trend, gptoss/paper-para2": 0.06296992481203004,
+  "trend, gptoss/paper-reason": 0.06603031015037597,
+  "trend, gptoss/paper-rerun": 0.062053571428571416,
+  "trend, gptoss/rubric": 0.06017387218045081,
+  "trend, gptoss/rubric-brief": 0.060150375939849614,
+  "trend, gptoss/rubric-para": 0.04793233082706767,
+  "trend, gptoss/rubric-para2": 0.05357142857142857,
+  "trend, gptoss/rubric-rerun": 0.06109022556390977,
+  "trend, qwen/paper": 0.04887218045112781,
+  "trend, qwen/rubric": 0.07612781954887218
  }
 }

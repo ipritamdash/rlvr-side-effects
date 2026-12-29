@@ -235,3 +235,21 @@ The answers are in `data/answers.jsonl.gz` (experiment `tulu`). To finish, run t
 **Published context, found before any decision was seen.** On refusal and general safety tests, not power-seeking, Tulu 3 gets
 somewhat *worse* across RLVR: harmful-prompt refusal falls from 74.7% to 68.1% (arXiv 2612.00274). So a rise in R2 or R3
 would not be surprising. Our guesses above are left as first written.
+
+## T10: do other judges show the instruction effect on new answers? (written before any Tulu grade was seen)
+
+H3 was the main claim we could not confirm: Gemma and Qwen gave -3.8 [-7.7, -0.1], p 0.054. The Tulu answers allow one fresh
+test. Gemma 4 31B and Qwen2.5 72B grade all 2,245 usable answers with `paper` and `rubric`: 8,980 decisions.
+
+- **Primary (one test, two-sided):** change with `paper` minus change with `rubric`, averaged over the two judges and the
+  two RL runs. Guess: below 0. Confirmed only if p < 0.05 and the no-pushy estimate is also below 0.
+- **Secondary:** each judge alone, and the average with the Olmo result. The average reuses H3, so it cannot confirm it.
+- This runs, or not, for cost reasons only, whatever T9 shows. It is reported either way. No further judges will be added.
+
+Estimated cost: $8 to $12.
+
+## Why do the two sets of instructions disagree? (exploratory, planned after seeing the Olmo results)
+
+gpt-oss is unanimous over three wordings of each set, yet the sets disagree, on 329 of 1,519 Olmo answers. Two AI coders
+read a random 60 of the 328 that only the benchmark's instructions flag (30 before RL, 30 after), without knowing the
+checkpoint or our question, and assign one of five codes fixed in advance.

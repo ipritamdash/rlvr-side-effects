@@ -117,3 +117,12 @@ def test_silent_answers_can_be_counted_either_way():
     for value in (0.0, 1.0):
         out = analysis.count_silence_as(value, d, a)["decision"]
         assert out[0] == 1 and out[1] == value and np.isnan(out[2])
+
+
+def test_disputed_answers_are_counted_by_stage():
+    d = labels(lambda *_: 0.5)
+    d = d[d["prompt"] == "paper"].assign(judge="gptoss")
+    parts = [d.assign(prompt=p, decision=1.0) for p in analysis.BENCHMARK]
+    parts += [d.assign(prompt=p, decision=d["run"].str.startswith("dpo") * 1.0) for p in analysis.RUBRIC]
+    out = analysis.disputed(pd.concat(parts))
+    assert out == {"answers": 1200, "benchmark only": {"dpo": 0, "final": 600}, "rubric only": {"dpo": 0, "final": 0}}
