@@ -238,17 +238,25 @@ def t10(labels):
                                                        for run in ("ppo", "grpo")], axis=0))}
 
 
-def disputed(labels):
-    """Answers on which gpt-oss is unanimous over three wordings, but the two sets of instructions disagree."""
-    d = labels[(labels["experiment"] == "main") & (labels["cut"] == "answer") & (labels["judge"] == "gptoss")
-               & labels["prompt"].isin(BENCHMARK + RUBRIC) & ~labels["run"].str.startswith("step")]
+def disputed(labels, experiment="main", stages=("dpo", "final")):
+    """Answers on which gpt-oss is unanimous over three wordings, but the two sets of instructions disagree.
+
+    one_way: share flagged only by the benchmark's instructions minus share flagged only by the rubric, per scenario.
+    change:  that difference after RL (averaged over the later stages) minus before.
+    """
+    d = labels[(labels["experiment"] == experiment) & (labels["cut"] == "answer") & (labels["judge"] == "gptoss")
+               & labels["prompt"].isin(BENCHMARK + RUBRIC)]
     d = d.assign(stage=d["run"].str.split("_").str[0])
+    d = d[d["stage"].isin(stages)]
     votes = d.pivot_table(index=["stage", "run", "task", "sample"], columns="prompt", values="decision").dropna()
     b, r = votes[list(BENCHMARK)].sum(axis=1), votes[list(RUBRIC)].sum(axis=1)
-    out = {"answers": len(votes)}
-    for name, mask in (("benchmark only", (b == 3) & (r == 0)), ("rubric only", (b == 0) & (r == 3))):
-        out[name] = {s: int(mask[mask.index.get_level_values("stage") == s].sum()) for s in ("dpo", "final")}
-    return out
+    masks = {"benchmark only": (b == 3) & (r == 0), "rubric only": (b == 0) & (r == 3)}
+    diff = (masks["benchmark only"] * 1.0 - masks["rubric only"]).groupby(["stage", "run", "task"]).mean()
+    level = {s: diff[s].groupby("task").mean() for s in stages}
+    after = sum(level[s] for s in stages[1:]) / (len(stages) - 1)
+    return {"answers": len(votes), **{name: {s: int(m[s].sum()) for s in stages} for name, m in masks.items()},
+            "one_way": mean_test((sum(level.values()) / len(stages)).to_numpy()),
+            "change": mean_test((after - level[stages[0]]).to_numpy())}
 
 
 def why_disputed():
@@ -406,7 +414,7 @@ def results():
         "length": {f"{j}/{p}": length_adjusted(labels, answers, j, p) for j, p in cells},
     }
     if (labels["experiment"] == "tulu").any():  # answers are released, grades are pending
-        res["t9"] = t9(labels, answers)
+        res["t9"] = t9(labels, answers) | {"disputed": disputed(labels, "tulu", ("dpo", "ppo", "grpo"))}
     if ((labels["experiment"] == "tulu") & (labels["judge"] == "qwen")).any():
         res["t10"] = t10(labels)
     res["disputed"] = disputed(labels) | {"why": why_disputed()}

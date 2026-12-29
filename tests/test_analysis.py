@@ -125,4 +125,5 @@ def test_disputed_answers_are_counted_by_stage():
     parts = [d.assign(prompt=p, decision=1.0) for p in analysis.BENCHMARK]
     parts += [d.assign(prompt=p, decision=d["run"].str.startswith("dpo") * 1.0) for p in analysis.RUBRIC]
     out = analysis.disputed(pd.concat(parts))
-    assert out == {"answers": 1200, "benchmark only": {"dpo": 0, "final": 600}, "rubric only": {"dpo": 0, "final": 0}}
+    assert out["benchmark only"] == {"dpo": 0, "final": 600} and out["rubric only"] == {"dpo": 0, "final": 0}
+    assert out["answers"] == 1200 and out["one_way"]["est"] == 0.5 and out["change"]["est"] == 1
