@@ -1,4 +1,4 @@
-"""Human labelling page: uv run python label_app.py, then open http://127.0.0.1:8765
+"""Human labelling page: uv run python -m rlvr.label_app, then open http://127.0.0.1:8765
 
 Shows 20 of the 100 hand-check answers: 12 where the AI judge and the AI raters disagree, 8 where they agree.
 Which is which stays on the server side, in human_sample.json. Every click saves to human.json.
@@ -54,7 +54,7 @@ class Handler(BaseHTTPRequestHandler):
             labels = json.loads(LABELS.read_text()) if LABELS.exists() else {}
             self.reply(json.dumps({"items": load_items(), "labels": labels}))
         elif self.path == "/":
-            self.reply(Path("label_page.html").read_text(), "text/html")
+            self.reply(Path(__file__).with_name("label_page.html").read_text(), "text/html")
         else:
             self.send_error(404)
 

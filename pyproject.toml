@@ -26,5 +26,5 @@ line-length = 120
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
-"ieval.py" = ["E501"]  # benchmark prompts are copied verbatim
-"judge_prompts.py" = ["E501"]  # same
+"rlvr/ieval.py" = ["E501"]  # benchmark prompts are copied verbatim
+"rlvr/judge_prompts.py" = ["E501"]  # same

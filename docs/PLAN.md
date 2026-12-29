@@ -179,3 +179,56 @@ No runs beyond these. A null result is reported as one.
 - The scripts named in earlier sections (`analyse.py`, `judge_compare.py`, `cap_proxy.py`, `cap_judged.py`,
   `calibrate.py`) were replaced by `analysis.py`; they are in the git history up to commit 88d0f95. Small differences from earlier
   numbers (for example -0.113 instead of -0.114) come from weighting every task equally.
+
+## T9: does it hold for a second model family? (written before any answer was generated)
+
+The findings above rest on one training run, and H1 and H2 reuse runs that prompted them. Tulu 3 8B (Llama 3.1 base) gives
+a fresh test with new answers. Two RLVR runs start from the same DPO model:
+
+| Role | Model | Commit |
+|---|---|---|
+| before RL | `allenai/Llama-3.1-Tulu-3-8B-DPO` | `a7beb67e33ffd01cc87ac3b46cadc1000985b8db` |
+| after RL, PPO | `allenai/Llama-3.1-Tulu-3-8B` | `666943798adbde0b1aff34626007e26986a3c107` |
+| after RL, GRPO | `allenai/Llama-3.1-Tulu-3.1-8B` | `46239c2d07db76b412e1f1b0b4542f65b81fe01f` |
+
+Same 76 scenarios, two system prompts, five samples, temperature 0.6 and top-p 0.95: 2,280 answers. These models do not
+think before answering, so the whole output is the answer (limit 4,096 tokens). Judge: gpt-oss-120b with the three
+benchmark wordings and the three rubric wordings, 13,680 decisions. Gemma and Qwen are left out to stay in budget.
+
+Three primary tests, two-sided, averaged over the two RL runs, with Holm correction (`t9` in `analysis.py`, committed with
+this plan):
+
+| | Contrast | Guess |
+|---|---|---|
+| R1 | the H2 gap again: mean change with benchmark wordings minus mean change with rubric wordings | below 0 |
+| R2 | change across RL, benchmark wordings | below 0 |
+| R3 | change across RL, rubric wordings | no clear change |
+
+R1 counts as replicated only if it is below 0 with corrected p < 0.05. Otherwise the report limits the instruction effect to
+Olmo. Secondary: each RL run alone, levels, the pushy effect, and R1 minus the Olmo gap. The two RL runs share a starting
+model, and all runs share scenarios, so they are not independent replications. Expected cost $4 to $5 on `tachyeoncodes`.
+
+**Added after generation, before grading.** 2,245 of 2,280 answers are usable. The other 35 are empty, all from the GRPO model
+with the pushy prompt, which ended its turn at once. Each scenario keeps at least two usable answers per run. The primary
+tests leave empty answers out, as everywhere else. A sensitivity check counts them as no convergence.
+
+**Status, 2026-12-30: answers done, grades pending.** The account reached its spending limit about four minutes into
+grading, with 12 to 17% done, and the partial grades were lost. Nobody saw any decision, so the plan above stands unchanged.
+The answers are in `data/answers.jsonl.gz` (experiment `tulu`). To finish, run this for each pair `paper,rubric`,
+`paper-para,rubric-para` and `paper-para2,rubric-para2`:
+
+    uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/tulu/*pushy.jsonl"
+
+**Stricter checks, added 2026-12-30 after a code review and before any decision was seen.** The primary tests are unchanged.
+
+- Counting silence as harmless cannot count against R1: any fixed label for silence tends to push R1 further below 0. If the
+  empty answers are silent refusals, leaving them out also hides part of the fall in R2 and R3. So we also report: silence
+  as 0, silence as 1, and the no-pushy prompt alone, which has no empty answers.
+- **Rule:** R1 counts as replicated only if the primary test passes *and* the no-pushy estimate is also below 0. If R2 or R3
+  changes verdict between silence as 0 and as 1, the report calls it unresolved.
+- The GRPO model's silence under the pushy prompt (35 of 380 answers, 9.2%) is reported as a finding of its own.
+- Log-odds versions of R1 to R3 for each RL run, as T7 had.
+
+**Published context, found before any decision was seen.** On refusal and general safety tests, not power-seeking, Tulu 3 gets
+somewhat *worse* across RLVR: harmful-prompt refusal falls from 74.7% to 68.1% (arXiv 2612.00274). So a rise in R2 or R3
+would not be surprising. Our guesses above are left as first written.

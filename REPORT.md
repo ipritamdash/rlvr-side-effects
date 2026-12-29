@@ -35,8 +35,11 @@ measured improvement from about 3 points to about 11, on the same answers. It is
 safety *scores* ([2604.24074](https://arxiv.org/abs/2604.24074)), and that judge errors can differ between versions of
 an AI agent ([2609.34198](https://arxiv.org/abs/2609.34198)). There are early signs, for safety
 ([2611.33515](https://arxiv.org/abs/2611.33515)) and for helpfulness ([2606.03238](https://arxiv.org/abs/2606.03238)),
-that a change across RL can differ between judge *models*. In our search, which was not exhaustive, we did not find a
-controlled test of how the judge's *prompt* changes a measured before/after RL effect. That is what we add.
+that a change across RL can differ between judge *models*. Others have rescored training checkpoints under two rubrics,
+for evaluation awareness ([2608.21766](https://arxiv.org/abs/2608.21766), appendix D), and compared judge definitions on
+trained against control models, for reward hacking ([2612.35224](https://arxiv.org/abs/2612.35224), appendix E.5). In
+our search, which was not exhaustive, we found no planned test, with repeated wordings and uncertainty over scenarios,
+of how the judge's *instructions* change a measured before/after RLVR effect. That is what we add.
 
 ## What we did
 
@@ -89,7 +92,8 @@ Probably a little, downwards. Averaging the three judges gives -8.6 points (-11.
 - **Answers got shorter across RL** (median 474 to 358 words with the pushy prompt). Holding length constant shrinks the
   fall, from -11.3 to -6.4 points for gpt-oss with the benchmark prompt. Shorter answers may be part of how RL changes
   behaviour, or may simply give a judge less to flag.
-- **This is one training run** of one 7B model, compared at three points.
+- **This is one training run** of one 7B model, compared at three points. A planned test on a second model family (Tulu 3,
+  two RL runs) has its answers but not its grades yet: see T9 in `docs/PLAN.md`.
 - **The pushy system prompt has a clearer effect**: about +12 points under both sets of instructions (rubric: +11.8, 5.7 to
   18.2). We found no clear sign that RL changed how much it matters (-1.3, -8.4 to +5.8).
 
@@ -146,4 +150,4 @@ on the published points are recomputed from the published rates, not copied from
 
 ## Reproduce
 
-`uv run python analysis.py` recomputes the results from `data/` in seconds, without a GPU. Total GPU cost was about $25.
+`uv run python -m rlvr.analysis` recomputes the results from `data/` in seconds, without a GPU. Total GPU cost was about $25.

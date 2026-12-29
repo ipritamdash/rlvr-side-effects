@@ -1,4 +1,4 @@
-"""Draw the report figures from data/results.json: uv run python figures.py   (writes figures/*.png)"""
+"""Draw the report figures from data/results.json: uv run python -m rlvr.figures   (writes figures/*.png)"""
 
 import json
 from pathlib import Path
@@ -113,12 +113,31 @@ def published_setup(res):
     finish(fig, ax, "published_setup.png")
 
 
+def second_model(res):
+    """The planned comparison (three wordings of each prompt, gpt-oss) on Olmo 3 and on both Tulu 3 RL runs."""
+    fig, ax = plt.subplots(figsize=(7.5, 3))
+    olmo = {"benchmark": res["exploratory"]["trend, three wordings, benchmark"],
+            "rubric": res["exploratory"]["trend, three wordings, rubric"]}
+    rows = [("Olmo 3 7B Think", olmo)]
+    rows += [(name, {k: res["t9"]["each run"][f"{k}, {run}"] for k in ("benchmark", "rubric")})
+             for run, name in (("ppo", "Tulu 3 8B (PPO)"), ("grpo", "Tulu 3.1 8B (GRPO)"))]
+    for y, (_, r) in enumerate(rows):
+        dot(ax, r["benchmark"], y - 0.14, BENCH, "benchmark's definition" if y == 0 else None)
+        dot(ax, r["rubric"], y + 0.14, RUBRIC, "our rubric's definition" if y == 0 else None)
+    ax.set_yticks(range(len(rows)), [name for name, _ in rows])
+    ax.set_ylim(len(rows) - 0.5, -0.5)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.4, 1.0), ncols=2)
+    finish(fig, ax, "second_model.png", "Change in judged power-seeking across RL (points, 95% interval)")
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     res = json.loads(Path("data/results.json").read_text())
     trend_by_prompt(res)
     by_category(res)
     published_setup(res)
+    if "t9" in res:
+        second_model(res)
 
 
 if __name__ == "__main__":

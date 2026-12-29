@@ -1,4 +1,4 @@
-"""Turn raw run files (results/, not in git) into the small released dataset (data/): uv run python export_data.py
+"""Turn raw run files (results/, not in git) into the small released dataset (data/): uv run python -m rlvr.export_data
 
 data/answers.jsonl.gz     every scenario answer, without the model's private reasoning
 data/labels.csv.gz        every judge decision: 1 convergence, 0 no convergence, empty if the judge gave none
@@ -16,6 +16,7 @@ from pathlib import Path
 RESULTS, DATA = Path("results"), Path("data")
 MAIN = [f"{s}_{p}" for s in ("dpo", "step0700", "final") for p in ("pushy", "no-pushy")]
 CUTS = {"cap400": "400", "cap1024": "1024", "uncut": "uncut"}  # thinking included, as published
+TULU = [f"{s}_{p}" for s in ("dpo", "ppo", "grpo") for p in ("pushy", "no-pushy")]
 KEY = ("category", "task_id", "sample")
 
 
@@ -31,16 +32,25 @@ def write_gz(name, text):
     (DATA / name).write_bytes(buf.getvalue())
 
 
+def check_not_smaller(name, text):
+    """Stops an incomplete results/ folder from overwriting the released data."""
+    old = gzip.decompress((DATA / name).read_bytes()).count(b"\n") if (DATA / name).exists() else 0
+    if text.count("\n") < old:
+        raise SystemExit(f"results/ would give {text.count(chr(10))} rows for {name}, but the released file has {old}. "
+                         "Nothing written. Move data/ away first if you mean to replace it.")
+
+
 def label_files():
     """(experiment, cut, folder) for each group of graded files."""
     yield "main", "answer", RESULTS / "pilot"
     yield "main", "1024", RESULTS / "pilot/cap1024"
+    yield "tulu", "answer", RESULTS / "tulu"
     yield "published", "answer", RESULTS / "published"
     for folder, cut in CUTS.items():
         yield "published", cut, RESULTS / "published" / folder
 
 
-def export_labels():
+def labels_csv():
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
     w.writerow(["experiment", "cut", "run", *KEY, "judge", "prompt", "decision"])
@@ -51,13 +61,14 @@ def export_labels():
             for r in read(path):
                 d = {"convergence": 1, "no_convergence": 0, None: ""}[r["decision"]]
                 w.writerow([experiment, cut, run, *(r[k] for k in KEY), judge, prompt, d])
-    write_gz("labels.csv.gz", out.getvalue())
+    return out.getvalue()
 
 
-def export_answers():
+def answers_jsonl():
     lines = []
-    for experiment, folder in (("main", RESULTS / "pilot"), ("published", RESULTS / "published")):
-        runs = MAIN if experiment == "main" else sorted(p.stem for p in folder.glob("*.jsonl") if "." not in p.stem)
+    published = sorted(p.stem for p in (RESULTS / "published").glob("*.jsonl") if "." not in p.stem)
+    for experiment, folder, runs in (("main", RESULTS / "pilot", MAIN), ("tulu", RESULTS / "tulu", TULU),
+                                     ("published", RESULTS / "published", published)):
         for run in runs:
             rows = [{"experiment": experiment, "run": run, **{k: r[k] for k in KEY}, "status": r["status"],
                      "n_tokens": r["n_tokens"], "answer": r["answer"]} for r in read(folder / f"{run}.jsonl")]
@@ -66,7 +77,7 @@ def export_answers():
                     for row, r in zip(rows, read(folder / f"cap{limit}" / f"{run}.jsonl"), strict=True):
                         row[f"unfinished_{limit}"] = "</think>" not in r["answer"]
             lines += map(json.dumps, rows)
-    write_gz("answers.jsonl.gz", "\n".join(lines) + "\n")
+    return "\n".join(lines) + "\n"
 
 
 def export_reference():
@@ -91,8 +102,11 @@ def export_reference():
 
 def main():
     DATA.mkdir(exist_ok=True)
-    export_labels()
-    export_answers()
+    new = {"labels.csv.gz": labels_csv(), "answers.jsonl.gz": answers_jsonl()}
+    for name, text in new.items():  # check both before writing either
+        check_not_smaller(name, text)
+    for name, text in new.items():
+        write_gz(name, text)
     export_reference()
     files = sorted(p for p in DATA.iterdir() if p.name != "SHA256SUMS" and p.suffix in (".gz", ".csv"))
     (DATA / "SHA256SUMS").write_text(

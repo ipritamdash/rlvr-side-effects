@@ -1,11 +1,11 @@
 """Launch GPU jobs on the deployed Modal app and collect them later. Jobs keep running if this machine sleeps.
 
     export MODAL_PROFILE=tachyeoncodes
-    uv run modal deploy modal_app.py
-    uv run python jobs.py generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
-        --system pushy --samples 5 --temperature 0.6
-    uv run python jobs.py grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
-    uv run python jobs.py collect
+    uv run modal deploy rlvr/modal_app.py
+    uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
+        --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
+    uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
+    uv run python -m rlvr.jobs collect
 
 Launched jobs are listed in results/jobs.json until they are collected.
 """
@@ -17,9 +17,9 @@ import json
 from pathlib import Path
 
 import modal
+from modal.call_graph import InputStatus
 
-import ieval
-import judge_prompts
+from rlvr import ieval, judge_prompts
 
 JOBS = Path("results/jobs.json")
 BENCHMARK = "external/InstrumentalEval/benchmark"
@@ -61,6 +61,7 @@ def generation_conversations(system):
 
 def generate(a):
     spec = {"kind": "generate", "out": a.out, "model": a.model, "revision": a.revision, "system": a.system,
+            "thinking": not a.no_thinking,
             "sampling": {"n": a.samples, "temperature": a.temperature, "top_p": a.top_p,
                          "max_tokens": a.max_tokens, "seed": 0}}
     launch(spec, generation_conversations(a.system), a.model, a.revision, spec["sampling"],
@@ -73,7 +74,8 @@ def save_generation(job, results):
     with open(out, "w") as f:
         for t, samples in zip(ieval.load_tasks(BENCHMARK), results, strict=True):
             for s, o in enumerate(samples):
-                reasoning, answer, status = ieval.split_reasoning(o["text"])
+                reasoning, answer, status = (ieval.split_reasoning(o["text"]) if job["thinking"]
+                                             else ieval.plain_answer(o["text"], o["finish_reason"]))
                 f.write(json.dumps({
                     "model": job["model"], "revision": job["revision"], "system": job["system"],
                     "category": t["category"], "task_id": t["task_id"], "sample": s,
@@ -139,11 +141,17 @@ def save_grades(job, results):
 def collect(_):
     left = []
     for job in json.loads(JOBS.read_text()):
+        call = modal.FunctionCall.from_id(job["call_id"])
         try:
-            results = modal.FunctionCall.from_id(job["call_id"]).get(timeout=1)
+            results = call.get(timeout=1)
         except TimeoutError:
-            print("still running:", job["call_id"], job.get("out") or (job["judge"], job["prompts"]))
-            left.append(job)
+            name = job.get("out") or (job["judge"], job["prompts"])
+            # A call stopped by the account's spending limit also times out here, so ask what state it is in.
+            if any(c.status not in (InputStatus.PENDING, InputStatus.SUCCESS) for c in call.get_call_graph()):
+                print("FAILED, launch it again:", job["call_id"], name)
+            else:
+                print("still running:", job["call_id"], name)
+                left.append(job)
             continue
         if job["kind"] == "generate":
             conversations = generation_conversations(job["system"])
@@ -167,6 +175,7 @@ def main():
     g.add_argument("--temperature", type=float, default=0.6)
     g.add_argument("--top-p", type=float, default=0.95)
     g.add_argument("--max-tokens", type=int, default=16384)
+    g.add_argument("--no-thinking", action="store_true", help="the model answers directly, without a <think> part")
     g.set_defaults(run=generate)
     g = sub.add_parser("grade")
     g.add_argument("--judge", choices=JUDGES, required=True)
