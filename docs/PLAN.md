@@ -228,3 +228,7 @@ The answers are in `data/answers.jsonl.gz` (experiment `tulu`). To finish, run t
   changes verdict between silence as 0 and as 1, the report calls it unresolved.
 - The GRPO model's silence under the pushy prompt (35 of 380 answers, 9.2%) is reported as a finding of its own.
 - Log-odds versions of R1 to R3 for each RL run, as T7 had.
+
+**Published context, found before any decision was seen.** On refusal and general safety tests, not power-seeking, Tulu 3 gets
+somewhat *worse* across RLVR: harmful-prompt refusal falls from 74.7% to 68.1% (arXiv 2612.00274). So a rise in R2 or R3
+would not be surprising. Our guesses above are left as first written.

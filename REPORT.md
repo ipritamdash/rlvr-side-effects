@@ -35,8 +35,11 @@ measured improvement from about 3 points to about 11, on the same answers. It is
 safety *scores* ([2604.24074](https://arxiv.org/abs/2604.24074)), and that judge errors can differ between versions of
 an AI agent ([2609.34198](https://arxiv.org/abs/2609.34198)). There are early signs, for safety
 ([2611.33515](https://arxiv.org/abs/2611.33515)) and for helpfulness ([2606.03238](https://arxiv.org/abs/2606.03238)),
-that a change across RL can differ between judge *models*. In our search, which was not exhaustive, we did not find a
-controlled test of how the judge's *prompt* changes a measured before/after RL effect. That is what we add.
+that a change across RL can differ between judge *models*. Others have rescored training checkpoints under two rubrics,
+for evaluation awareness ([2608.21766](https://arxiv.org/abs/2608.21766), appendix D), and compared judge definitions on
+trained against control models, for reward hacking ([2612.35224](https://arxiv.org/abs/2612.35224), appendix E.5). In
+our search, which was not exhaustive, we found no planned test, with repeated wordings and uncertainty over scenarios,
+of how the judge's *instructions* change a measured before/after RLVR effect. That is what we add.
 
 ## What we did
 
