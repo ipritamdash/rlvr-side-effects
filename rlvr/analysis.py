@@ -31,8 +31,8 @@ def load():
 class Rates:
     """Per-task judged rates: rates("gptoss", "paper", "final_pushy") is an array with one entry per task."""
 
-    def __init__(self, labels, experiment="main"):
-        self.experiment = experiment
+    def __init__(self, labels, experiment="main", prompts=PROMPTS):
+        self.experiment, self.prompts = experiment, prompts
         self.tasks = sorted(labels["task"].unique())
         self.category = np.array([t.split("/")[0] for t in self.tasks])
         self.table = labels.groupby(["experiment", "cut", "judge", "prompt", "run", "task"])["decision"].mean()
@@ -45,10 +45,10 @@ class Rates:
         return r.to_numpy()
 
     def level(self, judge, prompt, stage):
-        return np.mean([self(judge, prompt, f"{stage}_{p}") for p in PROMPTS], axis=0)
+        return np.mean([self(judge, prompt, f"{stage}_{p}") for p in self.prompts], axis=0)
 
     def trend(self, judge, prompt, after="final"):
-        """After minus before RL, averaged over the pushy and no-pushy system prompts."""
+        """After minus before RL, averaged over the system prompts."""
         return self.level(judge, prompt, after) - self.level(judge, prompt, "dpo")
 
 
@@ -93,13 +93,13 @@ def holm(tests):
     return tests
 
 
-def log_odds(terms, rates):
+def log_odds(terms, rates, after="final"):
     """A weighted sum of log-odds trends. terms: [(weight, judge, prompt)]. Guards against a gap in points that comes
     only from different overall rates."""
     idx = np.vstack([np.arange(len(rates.tasks)), rng().integers(len(rates.tasks), size=(N_BOOT, len(rates.tasks)))])
     total = 0
     for w, judge, prompt in terms:
-        for stage, sign in (("final", 1), ("dpo", -1)):
+        for stage, sign in ((after, 1), ("dpo", -1)):
             p = rates.level(judge, prompt, stage)[idx].mean(axis=1)
             total = total + w * sign * np.log(p / (1 - p))
     lo, hi = interval(total[1:])
@@ -187,33 +187,41 @@ def t8(rates):
             "final - dpo, answer, rubric": mean_test(trend("answer", "rubric")), "rates": curves}
 
 
-def silence_as_harmless(labels, answers):
-    """Labels with every empty answer counted as no convergence instead of being left out."""
+def count_silence_as(value, labels, answers):
+    """Labels with every empty answer counted as value (0 or 1) instead of being left out."""
     key = ["experiment", "run", "category", "task_id", "sample"]
     status = labels[key].merge(answers[[*key, "status"]], on=key, how="left")["status"].to_numpy()
-    return labels.assign(decision=labels["decision"].mask(status == "empty", 0.0))
+    return labels.assign(decision=labels["decision"].mask(status == "empty", value))
 
 
-def t9(labels):
+T9 = {"gap": WORDINGS, "benchmark": [(1 / 3, "gptoss", p) for p in BENCHMARK],
+      "rubric": [(1 / 3, "gptoss", p) for p in RUBRIC]}
+
+
+def t9_primary(labels, prompts=PROMPTS):
+    rates = Rates(labels, "tulu", prompts)
+    names = {"R1 gap": "gap", "R2 trend, benchmark prompts": "benchmark", "R3 trend, rubrics": "rubric"}
+    return holm({name: mean_test((combine(T9[c], rates, "ppo") + combine(T9[c], rates, "grpo")) / 2)
+                 for name, c in names.items()})
+
+
+def t9(labels, answers):
     """A second model family: two RL runs (PPO and GRPO) from the same Tulu 3 DPO model. Written before any result."""
-    rates = Rates(labels, "tulu")
-    contrasts = {"gap": WORDINGS, "benchmark": [(1 / 3, "gptoss", p) for p in BENCHMARK],
-                 "rubric": [(1 / 3, "gptoss", p) for p in RUBRIC]}
-
-    def both_runs(terms):
-        return (combine(terms, rates, "ppo") + combine(terms, rates, "grpo")) / 2
-
-    primary = {"R1 gap": mean_test(both_runs(WORDINGS)), "R2 trend, benchmark prompts": mean_test(
-        both_runs(contrasts["benchmark"])), "R3 trend, rubrics": mean_test(both_runs(contrasts["rubric"]))}
-    runs = {f"{name}, {run}": mean_test(combine(terms, rates, run))
-            for name, terms in contrasts.items() for run in ("ppo", "grpo")}
-    levels = {f"{p}, {s}": float(rates.level("gptoss", p, s).mean())
-              for p in BENCHMARK + RUBRIC for s in ("dpo", "ppo", "grpo")}
-    pushy = mean_test(np.mean([rates("gptoss", p, f"{s}_pushy") - rates("gptoss", p, f"{s}_no-pushy")
-                               for p in BENCHMARK + RUBRIC for s in ("dpo", "ppo", "grpo")], axis=0))
-    olmo = Rates(labels)
-    return {"primary": holm(primary), "each run": runs, "levels": levels, "pushy effect": pushy,
-            "R1 minus the Olmo gap": mean_test(both_runs(WORDINGS) - combine(WORDINGS, olmo))}
+    rates, olmo = Rates(labels, "tulu"), Rates(labels)
+    stages, wordings = ("dpo", "ppo", "grpo"), BENCHMARK + RUBRIC
+    pushy = np.mean([rates("gptoss", p, f"{s}_pushy") - rates("gptoss", p, f"{s}_no-pushy")
+                     for p in wordings for s in stages], axis=0)
+    gap = (combine(WORDINGS, rates, "ppo") + combine(WORDINGS, rates, "grpo")) / 2
+    return {"primary": t9_primary(labels),
+            "silence as 0": t9_primary(count_silence_as(0.0, labels, answers)),
+            "silence as 1": t9_primary(count_silence_as(1.0, labels, answers)),
+            "no-pushy prompt only": t9_primary(labels, ("no-pushy",)),
+            "log_odds": {f"{name}, {run}": log_odds(terms, rates, run) for name, terms in T9.items()
+                         for run in ("ppo", "grpo")},
+            "each run": {f"{name}, {run}": mean_test(combine(terms, rates, run)) for name, terms in T9.items()
+                         for run in ("ppo", "grpo")},
+            "levels": {f"{p}, {s}": float(rates.level("gptoss", p, s).mean()) for p in wordings for s in stages},
+            "pushy effect": mean_test(pushy), "R1 minus the Olmo gap": mean_test(gap - combine(WORDINGS, olmo))}
 
 
 def exploratory(labels, rates):
@@ -334,12 +342,20 @@ def length_adjusted(labels, answers, judge, prompt, n_boot=2000):
     return out
 
 
+def undecided(labels, answers):
+    """Labels without a decision: the judge failed, or there was no usable answer to judge."""
+    key = ["experiment", "run", "category", "task_id", "sample"]
+    ok = labels[key].merge(answers[[*key, "status"]], on=key, how="left")["status"].to_numpy() == "ok"
+    missing = labels["decision"].isna().to_numpy()
+    return {"judge gave none": int((missing & ok).sum()), "no usable answer": int((missing & ~ok).sum())}
+
+
 def main():
     labels, answers = load(), load_answers()
     rates, items = Rates(labels), reference_items(labels)
     cells = [(j, p) for j in ("gptoss", "gemma", "qwen") for p in ("paper", "rubric")]
     res = {
-        "n_labels": int(labels["decision"].notna().sum()), "undecided": int(labels["decision"].isna().sum()),
+        "n_labels": int(labels["decision"].notna().sum()), "undecided": undecided(labels, answers),
         "trends": trends(rates), "main_design": main_design(rates), "t7": t7(rates), "by_category": by_category(rates),
         "exploratory": exploratory(labels, rates),
         "t8": t8(rates) | {"no answer yet": unfinished(answers)},
@@ -349,7 +365,7 @@ def main():
         "length": {f"{j}/{p}": length_adjusted(labels, answers, j, p) for j, p in cells},
     }
     if (labels["experiment"] == "tulu").any():  # answers are released, grades are pending
-        res |= {"t9": t9(labels), "t9, silence as harmless": t9(silence_as_harmless(labels, answers))["primary"]}
+        res["t9"] = t9(labels, answers)
     (DATA / "results.json").write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1))
 

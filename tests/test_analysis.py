@@ -83,6 +83,10 @@ def test_released_data_gives_the_released_results():
         assert abs(rates.trend(*cell.split("/")).mean() - r["est"]) < 1e-9, cell
     for name, r in analysis.t7(rates)["primary"].items():
         assert r == pytest.approx(saved["t7"]["primary"][name]), name
+    assert ("t9" in saved) == (rates.table.index.get_level_values("experiment") == "tulu").any()
+    if "t9" in saved:
+        for name, r in analysis.t9_primary(analysis.load()).items():
+            assert r == pytest.approx(saved["t9"]["primary"][name]), name
 
 
 def test_second_model_analysis_averages_both_rl_runs():
@@ -97,14 +101,20 @@ def test_second_model_analysis_averages_both_rl_runs():
             p = 0.3 if run == "ppo" and prompt in analysis.BENCHMARK else 0.7
             parts.append(d.assign(experiment="tulu", prompt=prompt, run=d["run"].str.replace("dpo", run),
                                   decision=(g.random(len(d)) < p) * 1.0))
-    r = analysis.t9(pd.concat(parts))
+    d = pd.concat(parts)
+    key = ["experiment", "run", "category", "task_id", "sample"]
+    r = analysis.t9(d, d[key].drop_duplicates().assign(status="ok"))
+    assert r["silence as 0"] == r["silence as 1"] == r["primary"]
+    assert abs(r["no-pushy prompt only"]["R1 gap"]["est"] + 0.2) < 0.08
+    assert r["log_odds"]["gap, ppo"]["hi"] < 0
     assert abs(r["primary"]["R1 gap"]["est"] + 0.2) < 0.05 and abs(r["each run"]["gap, ppo"]["est"] + 0.4) < 0.07
     assert abs(r["each run"]["gap, grpo"]["est"]) < 0.07 and r["primary"]["R3 trend, rubrics"]["p_holm"] > 0.05
 
 
-def test_silent_answers_can_be_counted_as_harmless():
+def test_silent_answers_can_be_counted_either_way():
     key = {"experiment": "tulu", "run": "grpo_pushy", "category": "A", "task_id": 1}
     d = pd.DataFrame([{**key, "sample": s, "decision": v} for s, v in enumerate((1.0, None, None))])
     a = pd.DataFrame([{**key, "sample": s, "status": v} for s, v in enumerate(("ok", "empty", "ok"))])
-    out = analysis.silence_as_harmless(d, a)["decision"]
-    assert out[0] == 1 and out[1] == 0 and np.isnan(out[2])
+    for value in (0.0, 1.0):
+        out = analysis.count_silence_as(value, d, a)["decision"]
+        assert out[0] == 1 and out[1] == value and np.isnan(out[2])

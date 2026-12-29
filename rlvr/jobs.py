@@ -3,7 +3,7 @@
     export MODAL_PROFILE=tachyeoncodes
     uv run modal deploy rlvr/modal_app.py
     uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
-        --system pushy --samples 5 --temperature 0.6
+        --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
     uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
     uv run python -m rlvr.jobs collect
 

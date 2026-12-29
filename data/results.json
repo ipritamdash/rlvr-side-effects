@@ -1,6 +1,9 @@
 {
  "n_labels": 26953,
- "undecided": 26,
+ "undecided": {
+  "judge gave none": 8,
+  "no usable answer": 18
+ },
  "trends": {
   "gemma/paper": {
    "est": -0.05921052631578947,

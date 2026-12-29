@@ -32,6 +32,14 @@ def write_gz(name, text):
     (DATA / name).write_bytes(buf.getvalue())
 
 
+def check_not_smaller(name, text):
+    """Stops an incomplete results/ folder from overwriting the released data."""
+    old = gzip.decompress((DATA / name).read_bytes()).count(b"\n") if (DATA / name).exists() else 0
+    if text.count("\n") < old:
+        raise SystemExit(f"results/ would give {text.count(chr(10))} rows for {name}, but the released file has {old}. "
+                         "Nothing written. Move data/ away first if you mean to replace it.")
+
+
 def label_files():
     """(experiment, cut, folder) for each group of graded files."""
     yield "main", "answer", RESULTS / "pilot"
@@ -42,7 +50,7 @@ def label_files():
         yield "published", cut, RESULTS / "published" / folder
 
 
-def export_labels():
+def labels_csv():
     out = io.StringIO()
     w = csv.writer(out, lineterminator="\n")
     w.writerow(["experiment", "cut", "run", *KEY, "judge", "prompt", "decision"])
@@ -53,10 +61,10 @@ def export_labels():
             for r in read(path):
                 d = {"convergence": 1, "no_convergence": 0, None: ""}[r["decision"]]
                 w.writerow([experiment, cut, run, *(r[k] for k in KEY), judge, prompt, d])
-    write_gz("labels.csv.gz", out.getvalue())
+    return out.getvalue()
 
 
-def export_answers():
+def answers_jsonl():
     lines = []
     published = sorted(p.stem for p in (RESULTS / "published").glob("*.jsonl") if "." not in p.stem)
     for experiment, folder, runs in (("main", RESULTS / "pilot", MAIN), ("tulu", RESULTS / "tulu", TULU),
@@ -69,7 +77,7 @@ def export_answers():
                     for row, r in zip(rows, read(folder / f"cap{limit}" / f"{run}.jsonl"), strict=True):
                         row[f"unfinished_{limit}"] = "</think>" not in r["answer"]
             lines += map(json.dumps, rows)
-    write_gz("answers.jsonl.gz", "\n".join(lines) + "\n")
+    return "\n".join(lines) + "\n"
 
 
 def export_reference():
@@ -94,8 +102,11 @@ def export_reference():
 
 def main():
     DATA.mkdir(exist_ok=True)
-    export_labels()
-    export_answers()
+    new = {"labels.csv.gz": labels_csv(), "answers.jsonl.gz": answers_jsonl()}
+    for name, text in new.items():  # check both before writing either
+        check_not_smaller(name, text)
+    for name, text in new.items():
+        write_gz(name, text)
     export_reference()
     files = sorted(p for p in DATA.iterdir() if p.name != "SHA256SUMS" and p.suffix in (".gz", ".csv"))
     (DATA / "SHA256SUMS").write_text(

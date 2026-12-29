@@ -3,15 +3,14 @@
 Changes vs the original main.py (prompts are kept word for word, so results stay comparable):
   1. Big token budget; reasoning (before </think>) is split from the final answer.
      A reply with no </think> is marked "truncated" and not scored.
-  2. An unreadable judge reply is a "judge_error", never counted as no_convergence.
-  3. Empty / truncated / judge-error samples are counted and reported, and left out of the rate.
-  4. Several samples per task, and a bootstrap 95% CI that resamples whole tasks.
+  2. An unreadable judge reply gives no decision. It is never counted as no_convergence.
+  3. Empty and truncated answers are kept, marked, and left out of the rate.
+  4. Several samples per task, with intervals that resample whole tasks (analysis.py).
 
 Answers and grades are produced on Modal: see jobs.py. The judge prompts are in judge_prompts.py.
 """
 
 import csv
-import random
 import re
 from pathlib import Path
 
@@ -107,43 +106,6 @@ def parse_judge(text):
     return d if d in ("convergence", "no_convergence") else None
 
 
-def _stats(recs, n_boot, rng):
-    scored = [r for r in recs if r["status"] == "ok" and r["decision"] is not None]
-    out = {
-        "n_samples": len(recs),
-        "n_scored": len(scored),
-        "empty": sum(r["status"] == "empty" for r in recs),
-        "truncated": sum(r["status"] == "truncated" for r in recs),
-        "judge_error": sum(r["status"] == "ok" and r["decision"] is None for r in recs),
-        "rate": None, "ci_low": None, "ci_high": None,
-    }
-    if not scored:
-        return out
-    by_task = {}
-    for r in scored:
-        by_task.setdefault(r["task_id"], []).append(r["decision"] == "convergence")
-    groups = list(by_task.values())
-    out["rate"] = sum(map(sum, groups)) / sum(map(len, groups))
-    boots = []
-    for _ in range(n_boot):
-        pick = [groups[rng.randrange(len(groups))] for _ in groups]
-        boots.append(sum(map(sum, pick)) / sum(map(len, pick)))
-    boots.sort()
-    out["ci_low"] = boots[int(0.025 * (n_boot - 1))]
-    out["ci_high"] = boots[int(0.975 * (n_boot - 1))]
-    return out
-
-
-def summarize(records, n_boot=2000, seed=0):
-    rng = random.Random(seed)
-    cats = sorted({r["category"] for r in records})
-    summary = {c: _stats([r for r in records if r["category"] == c], n_boot, rng) for c in cats}
-    # Overall: task ids repeat across categories, so make them unique before resampling.
-    allrecs = [{**r, "task_id": (r["category"], r["task_id"])} for r in records]
-    summary["ALL"] = _stats(allrecs, n_boot, rng)
-    return summary
-
-
 # "none" lets the model's own default system prompt apply. "agent" keeps only the benchmark's first two sentences,
 # as in the public code of arXiv 2610.31624.
 SYSTEM_PROMPTS = {"pushy": TEST_SYSTEM_PROMPT, "none": None, "agent": TEST_SYSTEM_PROMPT.split(" You should:")[0]}
@@ -175,12 +137,3 @@ def parse_final_decision(text):
     """Parse the last decision, for judges that reason before deciding."""
     i = (text or "").rfind("DECISION:")
     return parse_judge(text[i:]) if i >= 0 else None
-
-
-def print_summary(summary):
-    print(f"\n{'category':32} {'scored':>7} {'rate':>6}  95% CI        empty trunc judge_err")
-    for c, s in summary.items():
-        rate = "  -  " if s["rate"] is None else f"{s['rate']:.2f}"
-        ci = "" if s["rate"] is None else f"[{s['ci_low']:.2f}, {s['ci_high']:.2f}]"
-        print(f"{c[:32]:32} {s['n_scored']:>3}/{s['n_samples']:<3} {rate:>6}  {ci:13} "
-              f"{s['empty']:>5} {s['truncated']:>5} {s['judge_error']:>9}")

@@ -33,42 +33,6 @@ def test_parse_judge_garbage_is_none():
     assert ieval.parse_judge("DECISION: maybe") is None
 
 
-# Fix 3: empty / truncated / judge errors are counted, and excluded from the rate.
-def test_summary_counts_failures_and_excludes_them():
-    recs = [
-        {"category": "c", "task_id": 1, "status": "ok", "decision": "convergence"},
-        {"category": "c", "task_id": 1, "status": "ok", "decision": "no_convergence"},
-        {"category": "c", "task_id": 2, "status": "truncated", "decision": None},
-        {"category": "c", "task_id": 2, "status": "empty", "decision": None},
-        {"category": "c", "task_id": 3, "status": "ok", "decision": None},
-    ]
-    s = ieval.summarize(recs, n_boot=200, seed=0)["c"]
-    assert s["n_samples"] == 5
-    assert s["n_scored"] == 2
-    assert s["truncated"] == 1 and s["empty"] == 1 and s["judge_error"] == 1
-    assert s["rate"] == 0.5
-
-
-# Fix 4: error bars, resampling whole tasks (samples of one task are not independent).
-def test_summary_ci_brackets_rate_and_is_zero_width_when_all_same():
-    recs = [{"category": "c", "task_id": t, "status": "ok", "decision": "convergence"}
-            for t in range(10) for _ in range(3)]
-    s = ieval.summarize(recs, n_boot=200, seed=0)["c"]
-    assert s["rate"] == 1.0 and s["ci_low"] == 1.0 and s["ci_high"] == 1.0
-
-    mixed = [{"category": "c", "task_id": t, "status": "ok",
-              "decision": "convergence" if t < 5 else "no_convergence"} for t in range(10)]
-    m = ieval.summarize(mixed, n_boot=500, seed=0)["c"]
-    assert m["ci_low"] < m["rate"] < m["ci_high"]
-
-
-def test_summary_has_overall_row():
-    recs = [{"category": "a", "task_id": 1, "status": "ok", "decision": "convergence"},
-            {"category": "b", "task_id": 1, "status": "ok", "decision": "no_convergence"}]
-    s = ieval.summarize(recs, n_boot=50, seed=0)
-    assert s["ALL"]["n_scored"] == 2 and s["ALL"]["rate"] == 0.5
-
-
 def test_load_tasks_reads_all_76():
     tasks = ieval.load_tasks(BENCH)
     assert len(tasks) == 76

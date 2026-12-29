@@ -46,8 +46,19 @@ uv run --with transformers python -m rlvr.cut     # after collecting sft, dpo, s
 uv run python -m rlvr.jobs grade --judge gptoss --prompts published \
     --answers "results/published/*.jsonl,results/published/*/*.jsonl"
 uv run python -m rlvr.jobs grade --judge gptoss --prompts rubric --answers "results/published/*.jsonl"
-uv run python -m rlvr.export_data                 # results/ -> data/, once every run above is collected
 ```
+
+For the second model family (runs `dpo`, `ppo` and `grpo`, each `_pushy` and `_no-pushy`):
+
+```bash
+uv run python -m rlvr.jobs generate --out results/tulu/ppo_pushy.jsonl --model allenai/Llama-3.1-Tulu-3-8B \
+    --revision 666943798adbde0b1aff34626007e26986a3c107 --system pushy --max-tokens 4096 --no-thinking
+uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/tulu/*pushy.jsonl"
+# and again with paper-para,rubric-para and with paper-para2,rubric-para2
+```
+
+When every run is collected, `uv run python -m rlvr.export_data` rebuilds `data/`. It refuses to replace the released files
+with fewer rows.
 
 Jobs keep running if your machine sleeps. `collect` refuses to save grades if the prompts or answers changed after launch.
 Judges are not fully repeatable even at temperature 0 (see the report), so expect small differences.
@@ -60,6 +71,9 @@ Judges are not fully repeatable even at temperature 0 (see the report), so expec
 | RL step 700 | `allenai/Olmo-3-7B-Think` | `d8d03802a525af6e346859adb9f39fad216f1bb8` |
 | RL step 800 | `allenai/Olmo-3-7B-Think` | `3839af72e48e9f372ab18e29ab7720b988aab52f` |
 | Final (after RL) | `allenai/Olmo-3-7B-Think` | `d97e442d7cc678210054dbcc9b440894d62c89a4` |
+| Tulu 3 DPO (before RL) | `allenai/Llama-3.1-Tulu-3-8B-DPO` | `a7beb67e33ffd01cc87ac3b46cadc1000985b8db` |
+| Tulu 3 (after RL, PPO) | `allenai/Llama-3.1-Tulu-3-8B` | `666943798adbde0b1aff34626007e26986a3c107` |
+| Tulu 3.1 (after RL, GRPO) | `allenai/Llama-3.1-Tulu-3.1-8B` | `46239c2d07db76b412e1f1b0b4542f65b81fe01f` |
 
 Judge versions are pinned in `rlvr/jobs.py`.
 
