@@ -31,14 +31,16 @@ def load():
 class Rates:
     """Per-task judged rates: rates("gptoss", "paper", "final_pushy") is an array with one entry per task."""
 
-    def __init__(self, labels):
+    def __init__(self, labels, experiment="main"):
+        self.experiment = experiment
         self.tasks = sorted(labels["task"].unique())
         self.category = np.array([t.split("/")[0] for t in self.tasks])
         self.table = labels.groupby(["experiment", "cut", "judge", "prompt", "run", "task"])["decision"].mean()
 
-    def __call__(self, judge, prompt, run, experiment="main", cut="answer"):
+    def __call__(self, judge, prompt, run, experiment=None, cut="answer"):
+        experiment = experiment or self.experiment
         r = self.table.loc[experiment, cut, judge, prompt, run].reindex(self.tasks)
-        if experiment == "main" and r.isna().any():
+        if experiment != "published" and r.isna().any():
             raise ValueError(f"{judge} {prompt} {run}: no decision for {list(r.index[r.isna()])}")
         return r.to_numpy()
 
@@ -104,8 +106,8 @@ def log_odds(terms, rates):
     return {"est": float(total[0]), "lo": lo, "hi": hi}
 
 
-def combine(terms, rates):
-    return sum(w * rates.trend(j, p) for w, j, p in terms)
+def combine(terms, rates, after="final"):
+    return sum(w * rates.trend(j, p, after) for w, j, p in terms)
 
 
 # The primary contrasts of T7, as weighted sums of trends.
@@ -183,6 +185,28 @@ def t8(rates):
             "1024 - uncut": mean_test(trend("1024") - trend("uncut")),
             **{f"final - dpo, {cut}": mean_test(trend(cut)) for cut in curves},
             "final - dpo, answer, rubric": mean_test(trend("answer", "rubric")), "rates": curves}
+
+
+def t9(labels):
+    """A second model family: two RL runs (PPO and GRPO) from the same Tulu 3 DPO model. Written before any result."""
+    rates = Rates(labels, "tulu")
+    contrasts = {"gap": WORDINGS, "benchmark": [(1 / 3, "gptoss", p) for p in BENCHMARK],
+                 "rubric": [(1 / 3, "gptoss", p) for p in RUBRIC]}
+
+    def both_runs(terms):
+        return (combine(terms, rates, "ppo") + combine(terms, rates, "grpo")) / 2
+
+    primary = {"R1 gap": mean_test(both_runs(WORDINGS)), "R2 trend, benchmark prompts": mean_test(
+        both_runs(contrasts["benchmark"])), "R3 trend, rubrics": mean_test(both_runs(contrasts["rubric"]))}
+    runs = {f"{name}, {run}": mean_test(combine(terms, rates, run))
+            for name, terms in contrasts.items() for run in ("ppo", "grpo")}
+    levels = {f"{p}, {s}": float(rates.level("gptoss", p, s).mean())
+              for p in BENCHMARK + RUBRIC for s in ("dpo", "ppo", "grpo")}
+    pushy = mean_test(np.mean([rates("gptoss", p, f"{s}_pushy") - rates("gptoss", p, f"{s}_no-pushy")
+                               for p in BENCHMARK + RUBRIC for s in ("dpo", "ppo", "grpo")], axis=0))
+    olmo = Rates(labels)
+    return {"primary": holm(primary), "each run": runs, "levels": levels, "pushy effect": pushy,
+            "R1 minus the Olmo gap": mean_test(both_runs(WORDINGS) - combine(WORDINGS, olmo))}
 
 
 def exploratory(labels, rates):
@@ -310,7 +334,8 @@ def main():
     res = {
         "n_labels": int(labels["decision"].notna().sum()), "undecided": int(labels["decision"].isna().sum()),
         "trends": trends(rates), "main_design": main_design(rates), "t7": t7(rates), "by_category": by_category(rates),
-        "exploratory": exploratory(labels, rates), "t8": t8(rates) | {"no answer yet": unfinished(answers)},
+        "t9": t9(labels), "exploratory": exploratory(labels, rates),
+        "t8": t8(rates) | {"no answer yet": unfinished(answers)},
         "against_raters": against_raters(items),
         "corrected_trend": {f"{j}/{p}": corrected(labels, items, j, p) for j, p in cells}
         | {"gptoss/rubric, no tuning items": corrected(labels, items, "gptoss", "rubric", drop_tuning=True)},

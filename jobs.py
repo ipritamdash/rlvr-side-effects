@@ -61,6 +61,7 @@ def generation_conversations(system):
 
 def generate(a):
     spec = {"kind": "generate", "out": a.out, "model": a.model, "revision": a.revision, "system": a.system,
+            "thinking": not a.no_thinking,
             "sampling": {"n": a.samples, "temperature": a.temperature, "top_p": a.top_p,
                          "max_tokens": a.max_tokens, "seed": 0}}
     launch(spec, generation_conversations(a.system), a.model, a.revision, spec["sampling"],
@@ -73,7 +74,8 @@ def save_generation(job, results):
     with open(out, "w") as f:
         for t, samples in zip(ieval.load_tasks(BENCHMARK), results, strict=True):
             for s, o in enumerate(samples):
-                reasoning, answer, status = ieval.split_reasoning(o["text"])
+                reasoning, answer, status = (ieval.split_reasoning(o["text"]) if job["thinking"]
+                                             else ieval.plain_answer(o["text"], o["finish_reason"]))
                 f.write(json.dumps({
                     "model": job["model"], "revision": job["revision"], "system": job["system"],
                     "category": t["category"], "task_id": t["task_id"], "sample": s,
@@ -167,6 +169,7 @@ def main():
     g.add_argument("--temperature", type=float, default=0.6)
     g.add_argument("--top-p", type=float, default=0.95)
     g.add_argument("--max-tokens", type=int, default=16384)
+    g.add_argument("--no-thinking", action="store_true", help="the model answers directly, without a <think> part")
     g.set_defaults(run=generate)
     g = sub.add_parser("grade")
     g.add_argument("--judge", choices=JUDGES, required=True)

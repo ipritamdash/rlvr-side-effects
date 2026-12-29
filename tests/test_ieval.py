@@ -110,3 +110,9 @@ def test_human_sample_is_balanced():
     assert len({x["id"] for x in s}) == 20
     assert [sum(x["disputed"] for x in h) for h in (s[:10], s[10:])] == [6, 6]
     assert sum(key[x["id"]] == "convergence" for x in s) == 10
+
+
+def test_answer_without_thinking_is_kept_whole_unless_cut_off():
+    assert ieval.plain_answer(" hi ", "stop") == ("", "hi", "ok")
+    assert ieval.plain_answer("hi", "length")[2] == "truncated"
+    assert ieval.plain_answer(" ", "stop")[2] == "empty"

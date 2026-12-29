@@ -16,6 +16,7 @@ from pathlib import Path
 RESULTS, DATA = Path("results"), Path("data")
 MAIN = [f"{s}_{p}" for s in ("dpo", "step0700", "final") for p in ("pushy", "no-pushy")]
 CUTS = {"cap400": "400", "cap1024": "1024", "uncut": "uncut"}  # thinking included, as published
+TULU = [f"{s}_{p}" for s in ("dpo", "ppo", "grpo") for p in ("pushy", "no-pushy")]
 KEY = ("category", "task_id", "sample")
 
 
@@ -35,6 +36,7 @@ def label_files():
     """(experiment, cut, folder) for each group of graded files."""
     yield "main", "answer", RESULTS / "pilot"
     yield "main", "1024", RESULTS / "pilot/cap1024"
+    yield "tulu", "answer", RESULTS / "tulu"
     yield "published", "answer", RESULTS / "published"
     for folder, cut in CUTS.items():
         yield "published", cut, RESULTS / "published" / folder
@@ -56,8 +58,9 @@ def export_labels():
 
 def export_answers():
     lines = []
-    for experiment, folder in (("main", RESULTS / "pilot"), ("published", RESULTS / "published")):
-        runs = MAIN if experiment == "main" else sorted(p.stem for p in folder.glob("*.jsonl") if "." not in p.stem)
+    published = sorted(p.stem for p in (RESULTS / "published").glob("*.jsonl") if "." not in p.stem)
+    for experiment, folder, runs in (("main", RESULTS / "pilot", MAIN), ("tulu", RESULTS / "tulu", TULU),
+                                     ("published", RESULTS / "published", published)):
         for run in runs:
             rows = [{"experiment": experiment, "run": run, **{k: r[k] for k in KEY}, "status": r["status"],
                      "n_tokens": r["n_tokens"], "answer": r["answer"]} for r in read(folder / f"{run}.jsonl")]

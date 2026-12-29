@@ -83,3 +83,20 @@ def test_released_data_gives_the_released_results():
         assert abs(rates.trend(*cell.split("/")).mean() - r["est"]) < 1e-9, cell
     for name, r in analysis.t7(rates)["primary"].items():
         assert r == pytest.approx(saved["t7"]["primary"][name]), name
+
+
+def test_second_model_analysis_averages_both_rl_runs():
+    # The benchmark prompts see a 40-point fall after PPO and none after GRPO; the rubrics see no change.
+    base = labels(lambda *_: 0.5)
+    olmo = base[base["prompt"] == "paper"].assign(judge="gptoss")
+    g, parts = np.random.default_rng(0), []
+    for prompt in analysis.BENCHMARK + analysis.RUBRIC:
+        parts.append(olmo.assign(prompt=prompt))
+        for run in ("dpo", "ppo", "grpo"):
+            d = olmo[olmo["run"].str.startswith("dpo")]
+            p = 0.3 if run == "ppo" and prompt in analysis.BENCHMARK else 0.7
+            parts.append(d.assign(experiment="tulu", prompt=prompt, run=d["run"].str.replace("dpo", run),
+                                  decision=(g.random(len(d)) < p) * 1.0))
+    r = analysis.t9(pd.concat(parts))
+    assert abs(r["primary"]["R1 gap"]["est"] + 0.2) < 0.05 and abs(r["each run"]["gap, ppo"]["est"] + 0.4) < 0.07
+    assert abs(r["each run"]["gap, grpo"]["est"]) < 0.07 and r["primary"]["R3 trend, rubrics"]["p_holm"] > 0.05

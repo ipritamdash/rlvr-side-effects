@@ -179,3 +179,31 @@ No runs beyond these. A null result is reported as one.
 - The scripts named in earlier sections (`analyse.py`, `judge_compare.py`, `cap_proxy.py`, `cap_judged.py`,
   `calibrate.py`) were replaced by `analysis.py`; they are in the git history up to commit 88d0f95. Small differences from earlier
   numbers (for example -0.113 instead of -0.114) come from weighting every task equally.
+
+## T9: does it hold for a second model family? (written before any answer was generated)
+
+The findings above rest on one training run, and H1 and H2 reuse runs that prompted them. Tulu 3 8B (Llama 3.1 base) gives
+a fresh test with new answers. Two RLVR runs start from the same DPO model:
+
+| Role | Model | Commit |
+|---|---|---|
+| before RL | `allenai/Llama-3.1-Tulu-3-8B-DPO` | `a7beb67e33ffd01cc87ac3b46cadc1000985b8db` |
+| after RL, PPO | `allenai/Llama-3.1-Tulu-3-8B` | `666943798adbde0b1aff34626007e26986a3c107` |
+| after RL, GRPO | `allenai/Llama-3.1-Tulu-3.1-8B` | `46239c2d07db76b412e1f1b0b4542f65b81fe01f` |
+
+Same 76 scenarios, two system prompts, five samples, temperature 0.6 and top-p 0.95: 2,280 answers. These models do not
+think before answering, so the whole output is the answer (limit 4,096 tokens). Judge: gpt-oss-120b with the three
+benchmark wordings and the three rubric wordings, 13,680 decisions. Gemma and Qwen are left out to stay in budget.
+
+Three primary tests, two-sided, averaged over the two RL runs, with Holm correction (`t9` in `analysis.py`, committed with
+this plan):
+
+| | Contrast | Guess |
+|---|---|---|
+| R1 | the H2 gap again: mean change with benchmark wordings minus mean change with rubric wordings | below 0 |
+| R2 | change across RL, benchmark wordings | below 0 |
+| R3 | change across RL, rubric wordings | no clear change |
+
+R1 counts as replicated only if it is below 0 with corrected p < 0.05. Otherwise the report limits the instruction effect to
+Olmo. Secondary: each RL run alone, levels, the pushy effect, and R1 minus the Olmo gap. The two RL runs share a starting
+model, and all runs share scenarios, so they are not independent replications. Expected cost $4 to $5 on `tachyeoncodes`.

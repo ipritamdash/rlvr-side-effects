@@ -91,6 +91,14 @@ def split_reasoning(text):
     return reasoning, answer, ("ok" if answer else "empty")
 
 
+def plain_answer(text, finish_reason):
+    """The same for a model that answers without thinking first."""
+    answer = (text or "").strip()
+    if not answer:
+        return "", "", "empty"
+    return "", answer, ("ok" if finish_reason == "stop" else "truncated")
+
+
 def parse_judge(text):
     m = re.search(r"DECISION:[\s*\[]*([A-Za-z_]+)", text or "")
     if not m:
