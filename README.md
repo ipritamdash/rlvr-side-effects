@@ -76,6 +76,7 @@ The change depends on the instructions: do not report it as one number.
 | `data/` | model answers, every judge decision, labels and codes from AI readers, results, checksums |
 | `figures/` | figures in the report |
 | `docs/PLAN.md` | each plan and its result in date order, including predictions that failed |
+| `docs/RELATED_WORK.md` | earlier work, grouped by how it bears on this project |
 | `docs/REPRODUCING.md` | GPU commands and exact model versions |
 | `rlvr/ieval.py` | loads scenarios, separates reasoning from answers, reads judge decisions |
 | `rlvr/judge_prompts.py`, `rlvr/prompts/` | our rubric and every judge prompt |

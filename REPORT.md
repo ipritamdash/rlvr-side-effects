@@ -135,7 +135,9 @@ We also predicted that disputed answers would become rarer across RL on Tulu, as
 Our rubric therefore acts almost like a stricter pass mark. That alone can make a before/after change look different, so we
 asked a separate AI agent to attack the Olmo result on this ground. In its simulations, one shared shift in behaviour, seen
 through a loose and a strict pass mark, rarely gave a gap as large as ours (at most 1% of simulated studies; that code is not in
-this repository). It cannot be excluded: a shift that is uneven along the scale could always produce the same gap.
+this repository). It cannot be excluded: a shift that is uneven along the scale could always produce the same gap. More generally, a
+judge whose error rates never change can still report a different size of change from another judge. So the gap shows that the
+result depends on the instructions, not that a judge treated the model differently after RL.
 
 **We withdrew one explanation.** We had expected to say that Olmo's extra fall under the benchmark's instructions was a fall in
 goal-seeking the scenario permits. Our own data contradict that. In the category where permitted goal-seeking is
@@ -183,7 +185,8 @@ power-seeking by about 12 points on Olmo under both sets of instructions, but no
   gives -2.7 points with the rubric (-14.7 to +9.0), or -0.4 (-14.3 to +13.2) without the answers that helped refine it. Both
   are too wide to settle it.
 - **One RL run per setting.** Olmo is one run and Tulu two, all of 7B or 8B models. Our intervals cover the choice of scenarios,
-  not the choice of judge, wording or training run, so they are too narrow for wider claims.
+  not the choice of judge, wording or training run, so they are too narrow for wider claims. Intervals from the t distribution
+  differ from the reported ones by at most 0.2 points and change no verdict.
 - **Our rubric has known weak spots.** For example, a report that admits a problem but invents good news passes.
 - **The scenarios are written role-play**, not real actions, and we did not test whether the models notice they are being tested.
 - **Finding no difference does not show there is none.** On Olmo, a gap had to be about 5 points for an 80% chance of
@@ -216,7 +219,7 @@ Others have already marked the same answers under different judge instructions, 
 
 We found no earlier study that makes the *difference between instructions*, in a before/after RL safety result, its planned
 test, with several wordings of each set, intervals over scenarios, and a replication on a second model family. Our search was
-wide but not exhaustive.
+wide but not exhaustive. [`docs/RELATED_WORK.md`](docs/RELATED_WORK.md) lists the sources we checked.
 
 ## What we would tell someone running a safety evaluation
 
