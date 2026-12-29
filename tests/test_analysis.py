@@ -75,18 +75,17 @@ def test_correction_removes_judge_bias_that_appears_only_after_rl():
     assert r["lo"] < 0 < r["hi"]
 
 
+def flat(x, path=""):
+    if isinstance(x, dict | list):
+        items = x.items() if isinstance(x, dict) else enumerate(x)
+        return {k: v for name, y in items for k, v in flat(y, f"{path}/{name}").items()}
+    return {path: x}
+
+
 def test_released_data_gives_the_released_results():
-    """The headline in REPORT.md is recomputed from data/ on every push."""
-    saved = json.loads((analysis.DATA / "results.json").read_text())
-    rates = analysis.Rates(analysis.load())
-    for cell, r in saved["trends"].items():
-        assert abs(rates.trend(*cell.split("/")).mean() - r["est"]) < 1e-9, cell
-    for name, r in analysis.t7(rates)["primary"].items():
-        assert r == pytest.approx(saved["t7"]["primary"][name]), name
-    assert ("t9" in saved) == (rates.table.index.get_level_values("experiment") == "tulu").any()
-    if "t9" in saved:
-        for name, r in analysis.t9_primary(analysis.load()).items():
-            assert r == pytest.approx(saved["t9"]["primary"][name]), name
+    """Every number in data/results.json is recomputed from data/ on pull requests and main."""
+    saved = flat(json.loads((analysis.DATA / "results.json").read_text()))
+    assert flat(analysis.results()) == pytest.approx(saved, abs=1e-9)
 
 
 def test_second_model_analysis_averages_both_rl_runs():

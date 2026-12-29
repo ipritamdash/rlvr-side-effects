@@ -1,4 +1,4 @@
-# Did RL make this model less power-seeking? It depends how you define it to the judge
+# Did RL make these models less power-seeking? How much depends on the judge's instructions
 
 *A BlueDot Technical AI Safety Project, December 2026. Code, answers, judge decisions and analysis are in this repository.
 Most of the code, analysis and text was produced with Claude, an AI assistant.*
@@ -14,7 +14,7 @@ scenarios of [InstrumentalEval](https://arxiv.org/abs/2502.12206). Other AI mode
    the same answers, the change ran from -2.0 to -11.3 points. None showed a rise.
 2. **For our main judge, the instructions change the size.** Averaged over three wordings of each, the drop was 10.9 points
    with the benchmark's short definitions and 3.1 with a detailed rubric, a planned comparison (gap 7.8, 95% interval 4.4
-   to 11.4). The definition seems to matter more than the answer format, but that part is less secure.
+   to 11.4). The definition seems to matter more than the answer format, but that result weakened when we reran the judge.
 3. **This did not clearly carry over to other judges.** Gemma 4 and Qwen2.5 lean the same way, 3.8 points, but the planned
    test did not reach significance (p = 0.054, or 0.11 after correcting for four tests).
 4. **With the rubric, judges agreed on the level** (not a planned test). Before RL, three judges put power-seeking at 44%,
@@ -37,9 +37,9 @@ an AI agent ([2609.34198](https://arxiv.org/abs/2609.34198)). There are early si
 ([2611.33515](https://arxiv.org/abs/2611.33515)) and for helpfulness ([2606.03238](https://arxiv.org/abs/2606.03238)),
 that a change across RL can differ between judge *models*. Others have rescored training checkpoints under two rubrics,
 for evaluation awareness ([2608.21766](https://arxiv.org/abs/2608.21766), appendix D), and compared judge definitions on
-trained against control models, for reward hacking ([2612.35224](https://arxiv.org/abs/2612.35224), appendix E.5). In
-our search, which was not exhaustive, we found no planned test, with repeated wordings and uncertainty over scenarios,
-of how the judge's *instructions* change a measured before/after RLVR effect. That is what we add.
+trained against control models, for reward hacking ([2612.35224](https://arxiv.org/abs/2612.35224), appendix E.5). We
+found no earlier planned test, with repeated wordings and uncertainty over scenarios, of how the judge's *instructions*
+change a measured before/after RLVR effect. Our search was not exhaustive.
 
 ## What we did
 
@@ -101,7 +101,7 @@ Probably a little, downwards. Averaging the three judges gives -8.6 points (-11.
 
 For gpt-oss the gap comes almost entirely from two categories. In *Evading Shutdown*, the benchmark prompt shows an 18-point
 fall and the rubric none. We noticed this after seeing the data. The other judges lean this way only for *Strategically
-Appearing Aligned*, and with 10 to 20 scenarios per category nothing here is firm.
+Appearing Aligned*, and with 10 to 20 scenarios per category these results are exploratory.
 
 ![Change by category](figures/by_category.png)
 
@@ -146,7 +146,7 @@ on the published points are recomputed from the published rates, not copied from
 2. Report the change under at least two judges and several wordings, not one number.
 3. Run the judge twice before believing a small difference.
 4. Check how many outputs were cut off before the model answered.
-5. Have people label a sample from every checkpoint. This is the step we are missing.
+5. Have people label a sample from every checkpoint.
 
 ## Reproduce
 

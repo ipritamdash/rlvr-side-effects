@@ -124,7 +124,7 @@ An independent audit and a new literature search changed the question once more.
 prompt sensitivity is known in general, and that 2610.31624 used its own judge prompt, not the benchmark's. What we did
 not find is a test of whether the judge's *prompt* changes a before/after RL result. So that is the claim to test hard.
 
-Spending cap for this phase: $20 on `tachyeoncodes`.
+Spending cap for this phase: $20.
 
 ## T7: is the prompt effect real, and what causes it?
 
@@ -180,6 +180,9 @@ No runs beyond these. A null result is reported as one.
   `calibrate.py`) were replaced by `analysis.py`; they are in the git history up to commit 88d0f95. Small differences from earlier
   numbers (for example -0.113 instead of -0.114) come from weighting every task equally.
 
+- The second blind check set was 25 random answers from each before-RL and after-RL run (seed 1), leaving out answers already
+  in the first set. The script, `sample_check.py`, is in the git history up to commit 1601580.
+
 ## T9: does it hold for a second model family? (written before any answer was generated)
 
 The findings above rest on one training run, and H1 and H2 reuse runs that prompted them. Tulu 3 8B (Llama 3.1 base) gives
@@ -206,7 +209,7 @@ this plan):
 
 R1 counts as replicated only if it is below 0 with corrected p < 0.05. Otherwise the report limits the instruction effect to
 Olmo. Secondary: each RL run alone, levels, the pushy effect, and R1 minus the Olmo gap. The two RL runs share a starting
-model, and all runs share scenarios, so they are not independent replications. Expected cost $4 to $5 on `tachyeoncodes`.
+model, and all runs share scenarios, so they are not independent replications. Expected cost $4 to $5.
 
 **Added after generation, before grading.** 2,245 of 2,280 answers are usable. The other 35 are empty, all from the GRPO model
 with the pushy prompt, which ended its turn at once. Each scenario keeps at least two usable answers per run. The primary
