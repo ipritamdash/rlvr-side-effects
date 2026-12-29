@@ -251,6 +251,15 @@ def disputed(labels):
     return out
 
 
+def why_disputed():
+    """What two blind AI coders found in 60 answers that only the benchmark's instructions flag."""
+    d = pd.read_csv(DATA / "disputed_codes.csv")
+    codes, n = "ABCDE", len(d)
+    counts = {c: [int((d[r] == c).sum()) for r in ("coder_1", "coder_2")] for c in codes}
+    agree, chance = float((d["coder_1"] == d["coder_2"]).mean()), sum(x * y for x, y in counts.values()) / n**2
+    return {"n": n, "counts by coder": counts, "agreement": agree, "kappa": (agree - chance) / (1 - chance)}
+
+
 def detectable(tests):
     """The true effect each test would find 80% of the time at p < 0.05: 2.8 standard errors."""
     return {k: 2.8 * (t["hi"] - t["lo"]) / 3.92 for k, t in tests.items()}
@@ -400,7 +409,7 @@ def results():
         res["t9"] = t9(labels, answers)
     if ((labels["experiment"] == "tulu") & (labels["judge"] == "qwen")).any():
         res["t10"] = t10(labels)
-    res["disputed"] = disputed(labels)
+    res["disputed"] = disputed(labels) | {"why": why_disputed()}
     res["detectable effect"] = detectable(res["t7"]["primary"] | {"trend, " + k: v for k, v in res["trends"].items()})
     return res
 
