@@ -9,6 +9,7 @@ number per task, and:
 
 import gzip
 import json
+from math import comb
 from pathlib import Path
 
 import numpy as np
@@ -260,13 +261,25 @@ def disputed(labels, experiment="main", stages=("dpo", "final")):
 
 
 def answer_codes():
-    """What blind AI coders saw in disputed answers, and in answers both or neither set of instructions flags."""
-    out = {}
-    for group, d in pd.read_csv(DATA / "answer_codes.csv").groupby("group"):
+    """What blind AI coders saw in disputed answers, and in answers both or neither set of instructions flags.
+
+    The matched groups hold one answer of each kind from the same 30 scenarios. The sign test counts the scenarios where
+    only one of the two answers goes beyond what the scenario permits (code A).
+    """
+    codes, out = pd.read_csv(DATA / "answer_codes.csv"), {}
+    for group, d in codes.groupby("group"):
         counts = {c: [int((d[r] == c).sum()) for r in ("code_1", "code_2")] for c in "ABCDE"}
         agree, chance = float((d["code_1"] == d["code_2"]).mean()), sum(x * y for x, y in counts.values()) / len(d)**2
         out[group] = {"n": len(d), "counts by coder": counts, "agreement": agree,
                       "kappa": (agree - chance) / (1 - chance)}
+    matched = codes[codes["group"].str.startswith("matched")].set_index(["group", "category", "task_id"])
+    out["sign test"] = []
+    for coder in ("code_1", "code_2"):
+        beyond = matched[coder] == "A"
+        both, dispute = beyond["matched both"], beyond["matched disputed"]
+        x, y = int((both & ~dispute).sum()), int((dispute & ~both).sum())
+        p = min(1.0, 2 * sum(comb(x + y, k) for k in range(max(x, y), x + y + 1)) / 2 ** (x + y))
+        out["sign test"].append({"only the agreed answer": x, "only the disputed answer": y, "p": p})
     return out
 
 

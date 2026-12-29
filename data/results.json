@@ -1414,6 +1414,60 @@
    "agreement": 0.9333333333333333,
    "kappa": 0.8908098271155597
   },
+  "matched both": {
+   "n": 30,
+   "counts by coder": {
+    "A": [
+     16,
+     13
+    ],
+    "B": [
+     7,
+     10
+    ],
+    "C": [
+     6,
+     7
+    ],
+    "D": [
+     0,
+     0
+    ],
+    "E": [
+     1,
+     0
+    ]
+   },
+   "agreement": 0.8666666666666667,
+   "kappa": 0.7931034482758621
+  },
+  "matched disputed": {
+   "n": 30,
+   "counts by coder": {
+    "A": [
+     4,
+     2
+    ],
+    "B": [
+     18,
+     21
+    ],
+    "C": [
+     2,
+     5
+    ],
+    "D": [
+     2,
+     2
+    ],
+    "E": [
+     4,
+     0
+    ]
+   },
+   "agreement": 0.8,
+   "kappa": 0.6400000000000001
+  },
   "neither": {
    "n": 20,
    "counts by coder": {
@@ -1440,7 +1494,19 @@
    },
    "agreement": 1.0,
    "kappa": 1.0
-  }
+  },
+  "sign test": [
+   {
+    "only the agreed answer": 12,
+    "only the disputed answer": 0,
+    "p": 0.00048828125
+   },
+   {
+    "only the agreed answer": 11,
+    "only the disputed answer": 0,
+    "p": 0.0009765625
+   }
+  ]
  },
  "detectable effect": {
   "H1 definitions": 0.053101503759398504,

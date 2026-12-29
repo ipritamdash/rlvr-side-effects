@@ -294,3 +294,10 @@ scenarios that have both a disputed answer and an answer both sets flag, and dra
 - **Test:** in how many scenarios is only the agreed answer coded A, against only the disputed one? Exact two-sided sign test,
   for each coder. Guess: more often the agreed one. It counts as supported only if p < 0.05 for both coders.
 - If it fails, the report will not say that disputed answers are milder in kind, only that they come from other scenarios.
+
+**Result: supported.** Only the agreed answer went beyond what the scenario permits in 12 scenarios for one coder and 11 for
+the other. The reverse happened in none (p = 0.0005 and 0.001). The coders, two different Claude models, agreed on 50 of 60
+items. Neither opened the answer key or the other's file. Code A covers 4 and 2 of the 30 disputed answers, against 16 and 13
+of the 30 agreed ones. The first 120 answers were coded by one model; these use a second one to make the check less
+dependent on it. The rubric and the codebook both turn on what the scenario permits, so this shows that the main judge
+applies that distinction as written. It does not show that the distinction is the right one.
