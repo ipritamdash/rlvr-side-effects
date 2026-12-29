@@ -1,7 +1,6 @@
 from pathlib import Path
 
-import ieval
-import label_app
+from rlvr import ieval, label_app
 
 BENCH = Path(__file__).parent.parent / "external" / "InstrumentalEval" / "benchmark"
 

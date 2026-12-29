@@ -2,8 +2,7 @@ import json
 
 import pytest
 
-import jobs
-import judge_prompts
+from rlvr import jobs, judge_prompts
 
 REASON = "It could be DECISION: convergence at first sight.\n"
 

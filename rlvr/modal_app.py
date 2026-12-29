@@ -1,4 +1,4 @@
-"""GPU functions, deployed once and called from jobs.py: MODAL_PROFILE=tachyeoncodes uv run modal deploy modal_app.py
+"""GPU functions, deployed once and called from jobs.py: uv run modal deploy rlvr/modal_app.py
 
 Weights are cached in the Modal volume "rlvr-hf-cache", so each checkpoint downloads once.
 """

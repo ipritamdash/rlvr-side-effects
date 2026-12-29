@@ -1,4 +1,4 @@
-"""Turn raw run files (results/, not in git) into the small released dataset (data/): uv run python export_data.py
+"""Turn raw run files (results/, not in git) into the small released dataset (data/): uv run python -m rlvr.export_data
 
 data/answers.jsonl.gz     every scenario answer, without the model's private reasoning
 data/labels.csv.gz        every judge decision: 1 convergence, 0 no convergence, empty if the judge gave none

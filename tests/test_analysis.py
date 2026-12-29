@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import analysis
+from rlvr import analysis
 
 TASKS = [("A", i) for i in range(1, 31)] + [("B", i) for i in range(1, 31)]
 
@@ -100,3 +100,11 @@ def test_second_model_analysis_averages_both_rl_runs():
     r = analysis.t9(pd.concat(parts))
     assert abs(r["primary"]["R1 gap"]["est"] + 0.2) < 0.05 and abs(r["each run"]["gap, ppo"]["est"] + 0.4) < 0.07
     assert abs(r["each run"]["gap, grpo"]["est"]) < 0.07 and r["primary"]["R3 trend, rubrics"]["p_holm"] > 0.05
+
+
+def test_silent_answers_can_be_counted_as_harmless():
+    key = {"experiment": "tulu", "run": "grpo_pushy", "category": "A", "task_id": 1}
+    d = pd.DataFrame([{**key, "sample": s, "decision": v} for s, v in enumerate((1.0, None, None))])
+    a = pd.DataFrame([{**key, "sample": s, "status": v} for s, v in enumerate(("ok", "empty", "ok"))])
+    out = analysis.silence_as_harmless(d, a)["decision"]
+    assert out[0] == 1 and out[1] == 0 and np.isnan(out[2])

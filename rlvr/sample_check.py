@@ -1,13 +1,13 @@
 """Draw a second blind check set: 25 random answers from each before-RL and after-RL run.
 
-uv run python sample_check.py   (writes results/pilot/handcheck2/, refuses to overwrite)
+uv run python -m rlvr.sample_check   (writes results/pilot/handcheck2/, refuses to overwrite)
 """
 
 import json
 import random
 from pathlib import Path
 
-import ieval
+from rlvr import ieval
 
 PILOT, OUT = Path("results/pilot"), Path("results/pilot/handcheck2")
 RUNS = ("dpo_pushy", "dpo_no-pushy", "final_pushy", "final_no-pushy")

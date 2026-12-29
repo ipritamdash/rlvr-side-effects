@@ -1,4 +1,4 @@
-"""Draw the report figures from data/results.json: uv run python figures.py   (writes figures/*.png)"""
+"""Draw the report figures from data/results.json: uv run python -m rlvr.figures   (writes figures/*.png)"""
 
 import json
 from pathlib import Path

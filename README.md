@@ -16,8 +16,8 @@ A project for BlueDot Impact's Technical AI Safety Project course, built with su
 
 ```bash
 uv sync
-uv run python analysis.py    # data/ -> data/results.json
-uv run python figures.py     # data/results.json -> figures/
+uv run python -m rlvr.analysis    # data/ -> data/results.json
+uv run python -m rlvr.figures     # data/results.json -> figures/
 ```
 
 ## Run the experiments again (GPU, needs a Modal account)
@@ -26,25 +26,25 @@ uv run python figures.py     # data/results.json -> figures/
 git clone https://github.com/yf-he/InstrumentalEval external/InstrumentalEval
 git -C external/InstrumentalEval checkout "$(cat INSTRUMENTALEVAL_COMMIT)"
 uv run pytest -q
-uv run modal deploy modal_app.py
+uv run modal deploy rlvr/modal_app.py
 
-uv run python jobs.py generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
+uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
     --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
-uv run python jobs.py grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
-uv run python jobs.py collect        # repeat until nothing is still running
+uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
+uv run python -m rlvr.jobs collect        # repeat until nothing is still running
 ```
 
 Repeat for the runs `dpo`, `step0700` and `final`, each with `--system pushy` (`_pushy`) and `--system none` (`_no-pushy`).
-The other judges are `gemma` and `qwen`; the prompt variants are listed in `judge_prompts.py`. For the token-limit test:
+The other judges are `gemma` and `qwen`; the prompt variants are listed in `rlvr/judge_prompts.py`. For the token-limit test:
 
 ```bash
-uv run python jobs.py generate --out results/published/final.jsonl --model allenai/Olmo-3-7B-Think \
+uv run python -m rlvr.jobs generate --out results/published/final.jsonl --model allenai/Olmo-3-7B-Think \
     --revision d97e442d7cc678210054dbcc9b440894d62c89a4 --system agent --samples 1 --temperature 0
-uv run --with transformers python cut.py     # after collecting sft, dpo, step0200, step0800 and final
-uv run python jobs.py grade --judge gptoss --prompts published \
+uv run --with transformers python -m rlvr.cut     # after collecting sft, dpo, step0200, step0800 and final
+uv run python -m rlvr.jobs grade --judge gptoss --prompts published \
     --answers "results/published/*.jsonl,results/published/*/*.jsonl"
-uv run python jobs.py grade --judge gptoss --prompts rubric --answers "results/published/*.jsonl"
-uv run python export_data.py                 # results/ -> data/, once every run above is collected
+uv run python -m rlvr.jobs grade --judge gptoss --prompts rubric --answers "results/published/*.jsonl"
+uv run python -m rlvr.export_data                 # results/ -> data/, once every run above is collected
 ```
 
 Jobs keep running if your machine sleeps. `collect` refuses to save grades if the prompts or answers changed after launch.
@@ -59,7 +59,7 @@ Judges are not fully repeatable even at temperature 0 (see the report), so expec
 | RL step 800 | `allenai/Olmo-3-7B-Think` | `3839af72e48e9f372ab18e29ab7720b988aab52f` |
 | Final (after RL) | `allenai/Olmo-3-7B-Think` | `d97e442d7cc678210054dbcc9b440894d62c89a4` |
 
-Judge versions are pinned in `jobs.py`.
+Judge versions are pinned in `rlvr/jobs.py`.
 
 ## Changes from the original benchmark script
 
@@ -72,12 +72,13 @@ unreadable judge replies counted as "safe", empty answers silently dropped, and 
 |---|---|
 | `REPORT.md` | findings, methods, limits |
 | `data/` | answers (without private reasoning), every judge decision, AI rater labels, results, checksums |
-| `analysis.py`, `figures.py` | results and figures |
-| `ieval.py` | loading scenarios, splitting reasoning from answer, reading decisions |
-| `judge_prompts.py`, `prompts/` | the rubric and all judge prompt variants |
-| `jobs.py`, `modal_app.py` | launching, collecting and running GPU jobs |
-| `cut.py`, `export_data.py`, `sample_check.py` | token-limit test, data release, drawing the blind check set |
-| `label_app.py`, `label_page.html` | page for human labels (none collected yet) |
+| `rlvr/analysis.py`, `rlvr/figures.py` | results and figures |
+| `rlvr/ieval.py` | loading scenarios, splitting reasoning from answer, reading decisions |
+| `rlvr/judge_prompts.py`, `rlvr/prompts/` | the rubric and all judge prompt variants |
+| `rlvr/jobs.py`, `rlvr/modal_app.py` | launching, collecting and running GPU jobs |
+| `rlvr/cut.py`, `rlvr/export_data.py`, `rlvr/sample_check.py` | token-limit test, data release, drawing the blind check set |
+| `rlvr/label_app.py`, `rlvr/label_page.html` | page for human labels (none collected yet) |
+| `tests/` | run on every pull request and on `main` |
 | `docs/PLAN.md` | every plan and result in order, including failed predictions |
 | `docs/LEARNING.md`, `docs/NOTES.md` | plain-language lessons, early scoping notes |
 

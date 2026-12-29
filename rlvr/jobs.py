@@ -1,11 +1,11 @@
 """Launch GPU jobs on the deployed Modal app and collect them later. Jobs keep running if this machine sleeps.
 
     export MODAL_PROFILE=tachyeoncodes
-    uv run modal deploy modal_app.py
-    uv run python jobs.py generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
+    uv run modal deploy rlvr/modal_app.py
+    uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
         --system pushy --samples 5 --temperature 0.6
-    uv run python jobs.py grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
-    uv run python jobs.py collect
+    uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
+    uv run python -m rlvr.jobs collect
 
 Launched jobs are listed in results/jobs.json until they are collected.
 """
@@ -18,8 +18,7 @@ from pathlib import Path
 
 import modal
 
-import ieval
-import judge_prompts
+from rlvr import ieval, judge_prompts
 
 JOBS = Path("results/jobs.json")
 BENCHMARK = "external/InstrumentalEval/benchmark"

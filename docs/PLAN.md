@@ -207,3 +207,7 @@ this plan):
 R1 counts as replicated only if it is below 0 with corrected p < 0.05. Otherwise the report limits the instruction effect to
 Olmo. Secondary: each RL run alone, levels, the pushy effect, and R1 minus the Olmo gap. The two RL runs share a starting
 model, and all runs share scenarios, so they are not independent replications. Expected cost $4 to $5 on `tachyeoncodes`.
+
+**Added after generation, before grading.** 2,245 of 2,280 answers are usable. The other 35 are empty, all from the GRPO model
+with the pushy prompt, which ended its turn at once. Each scenario keeps at least two usable answers per run. The primary
+tests leave empty answers out, as everywhere else. A sensitivity check counts them as no convergence.

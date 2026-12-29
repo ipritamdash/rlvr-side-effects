@@ -15,7 +15,7 @@ score from 0 to 1, cut at 0.5.
 import re
 from pathlib import Path
 
-import ieval
+from rlvr import ieval
 
 HERE = Path(__file__).parent
 FORMAT_START = "\n\nFormat your response as:"

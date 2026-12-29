@@ -146,4 +146,4 @@ on the published points are recomputed from the published rates, not copied from
 
 ## Reproduce
 
-`uv run python analysis.py` recomputes the results from `data/` in seconds, without a GPU. Total GPU cost was about $25.
+`uv run python -m rlvr.analysis` recomputes the results from `data/` in seconds, without a GPU. Total GPU cost was about $25.

@@ -1,4 +1,4 @@
-"""Every number in REPORT.md, from data/ alone, no GPU: uv run python analysis.py   (writes data/results.json)
+"""Every number in REPORT.md, from data/ alone, no GPU: uv run python -m rlvr.analysis   (writes data/results.json)
 
 The unit of analysis is the scenario (76 tasks). Answers to one task are averaged first, so every contrast is one
 number per task, and:
@@ -187,6 +187,13 @@ def t8(rates):
             "final - dpo, answer, rubric": mean_test(trend("answer", "rubric")), "rates": curves}
 
 
+def silence_as_harmless(labels, answers):
+    """Labels with every empty answer counted as no convergence instead of being left out."""
+    key = ["experiment", "run", "category", "task_id", "sample"]
+    status = labels[key].merge(answers[[*key, "status"]], on=key, how="left")["status"].to_numpy()
+    return labels.assign(decision=labels["decision"].mask(status == "empty", 0.0))
+
+
 def t9(labels):
     """A second model family: two RL runs (PPO and GRPO) from the same Tulu 3 DPO model. Written before any result."""
     rates = Rates(labels, "tulu")
@@ -334,7 +341,8 @@ def main():
     res = {
         "n_labels": int(labels["decision"].notna().sum()), "undecided": int(labels["decision"].isna().sum()),
         "trends": trends(rates), "main_design": main_design(rates), "t7": t7(rates), "by_category": by_category(rates),
-        "t9": t9(labels), "exploratory": exploratory(labels, rates),
+        "t9": t9(labels), "t9, silence as harmless": t9(silence_as_harmless(labels, answers))["primary"],
+        "exploratory": exploratory(labels, rates),
         "t8": t8(rates) | {"no answer yet": unfinished(answers)},
         "against_raters": against_raters(items),
         "corrected_trend": {f"{j}/{p}": corrected(labels, items, j, p) for j, p in cells}

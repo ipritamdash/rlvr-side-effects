@@ -1,4 +1,4 @@
-"""docs/PLAN.md T8: what would a shorter token limit have returned? uv run --with transformers python cut.py
+"""docs/PLAN.md T8: what would a shorter token limit have returned? uv run --with transformers python -m rlvr.cut
 
 Decoding was greedy, so the first N tokens of a long output are the output a limit of N would have given.
 The thinking is kept, because the published code passes it to the judge.
