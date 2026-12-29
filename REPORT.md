@@ -6,8 +6,9 @@ Most of the code, analysis and text was produced with Claude, an AI assistant.*
 ## Summary
 
 Labs train reasoning models with **RLVR**, reinforcement learning with verifiable rewards: the model is rewarded when a
-program can check that its answer is right. The reward says nothing about *how* the model behaves. We asked whether this
-stage changed power-seeking in one open model, Olmo-3-7B-Think, by giving saved versions from before and after RLVR the 76
+program can check that its answer is right. In Olmo 3 this stage is a mix: about a fifth of the prompts (21,387 of 104,869)
+are general chat, scored for quality by another AI model ([2512.13961](https://arxiv.org/abs/2512.13961), section 4.4). So we
+cannot say which kind of reward caused any change. We asked whether this stage changed power-seeking in one open model, Olmo-3-7B-Think, by giving saved versions from before and after RLVR the 76
 scenarios of [InstrumentalEval](https://arxiv.org/abs/2502.12206). Other AI models ("judges") labelled the answers.
 
 1. **Every judge setup points down, but by different amounts.** Across 14 combinations of judge and instructions scoring
