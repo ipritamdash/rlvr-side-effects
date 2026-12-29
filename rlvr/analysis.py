@@ -1,4 +1,4 @@
-"""Every number in REPORT.md, from data/ alone, no GPU: uv run python -m rlvr.analysis   (writes data/results.json)
+"""Every result we computed, from data/ alone, no GPU: uv run python -m rlvr.analysis   (writes data/results.json)
 
 The unit of analysis is the scenario (76 tasks). Answers to one task are averaged first, so every contrast is one
 number per task, and:
@@ -350,7 +350,7 @@ def undecided(labels, answers):
     return {"judge gave none": int((missing & ok).sum()), "no usable answer": int((missing & ~ok).sum())}
 
 
-def main():
+def results():
     labels, answers = load(), load_answers()
     rates, items = Rates(labels), reference_items(labels)
     cells = [(j, p) for j in ("gptoss", "gemma", "qwen") for p in ("paper", "rubric")]
@@ -366,8 +366,13 @@ def main():
     }
     if (labels["experiment"] == "tulu").any():  # answers are released, grades are pending
         res["t9"] = t9(labels, answers)
-    (DATA / "results.json").write_text(json.dumps(res, indent=1) + "\n")
-    print(json.dumps(res, indent=1))
+    return res
+
+
+def main():
+    text = json.dumps(results(), indent=1)
+    (DATA / "results.json").write_text(text + "\n")
+    print(text)
 
 
 if __name__ == "__main__":

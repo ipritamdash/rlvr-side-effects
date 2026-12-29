@@ -1,6 +1,6 @@
 """Launch GPU jobs on the deployed Modal app and collect them later. Jobs keep running if this machine sleeps.
 
-    export MODAL_PROFILE=tachyeoncodes
+    export MODAL_PROFILE=<your profile>
     uv run modal deploy rlvr/modal_app.py
     uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
         --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
@@ -152,6 +152,10 @@ def collect(_):
             else:
                 print("still running:", job["call_id"], name)
                 left.append(job)
+            continue
+        except Exception as e:  # one broken job must not stop the others from being saved
+            print("ERROR, kept in the list:", job["call_id"], repr(e))
+            left.append(job)
             continue
         if job["kind"] == "generate":
             conversations = generation_conversations(job["system"])

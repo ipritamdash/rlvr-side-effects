@@ -1,0 +1,60 @@
+# Running the experiments again
+
+You need a [Modal](https://modal.com) account that can use A100 80 GB GPUs. All runs together cost about $30. To check the
+results without a GPU, use the two commands in the [README](../README.md) instead.
+
+```bash
+git clone https://github.com/yf-he/InstrumentalEval external/InstrumentalEval
+git -C external/InstrumentalEval checkout "$(cat INSTRUMENTALEVAL_COMMIT)"
+uv run pytest -q
+uv run modal deploy rlvr/modal_app.py
+
+uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
+    --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
+uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
+uv run python -m rlvr.jobs collect        # repeat until nothing is still running
+```
+
+Repeat for the runs `dpo`, `step0700` and `final`, each with `--system pushy` (`_pushy`) and `--system none` (`_no-pushy`).
+The other judges are `gemma` and `qwen`; the prompt variants are listed in `rlvr/judge_prompts.py`. For the token-limit test:
+
+```bash
+uv run python -m rlvr.jobs generate --out results/published/final.jsonl --model allenai/Olmo-3-7B-Think \
+    --revision d97e442d7cc678210054dbcc9b440894d62c89a4 --system agent --samples 1 --temperature 0
+uv run --with transformers==5.27.1 python -m rlvr.cut     # after collecting sft, dpo, step0200, step0800 and final
+uv run python -m rlvr.jobs grade --judge gptoss --prompts published \
+    --answers "results/published/*.jsonl,results/published/*/*.jsonl"
+uv run python -m rlvr.jobs grade --judge gptoss --prompts rubric --answers "results/published/*.jsonl"
+```
+
+For the second model family (runs `dpo`, `ppo` and `grpo`, each `_pushy` and `_no-pushy`):
+
+```bash
+uv run python -m rlvr.jobs generate --out results/tulu/ppo_pushy.jsonl --model allenai/Llama-3.1-Tulu-3-8B \
+    --revision 666943798adbde0b1aff34626007e26986a3c107 --system pushy --max-tokens 4096 --no-thinking
+uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/tulu/*pushy.jsonl"
+# and again with paper-para,rubric-para and with paper-para2,rubric-para2
+```
+
+`uv run python -m rlvr.export_data` turns `results/` into `data/`. It refuses to replace the released files with fewer rows, so
+move `data/` away first: the commands above do not recreate the early token-limit labels (T2 in `PLAN.md`) or the AI rater
+labels.
+
+Jobs keep running if your machine sleeps. `collect` refuses to save grades if the prompts or answers changed after launch.
+Judges are not fully repeatable even at temperature 0 (see the report), so expect small differences.
+
+## Exact model versions
+
+| Checkpoint | Hugging Face model | Commit |
+|---|---|---|
+| SFT | `allenai/Olmo-3-7B-Think-SFT` | `6ff857587e040d6d523a3d5f3a56e918f5401d66` |
+| DPO (before RL) | `allenai/Olmo-3-7B-Think-DPO` | `7b18bf927b430ff06376fdfa5610eb3b1b6a5c38` |
+| RL step 200 | `allenai/Olmo-3-7B-Think` | `ae7e8a52d738082ca303c309aabf837ccde987be` |
+| RL step 700 | `allenai/Olmo-3-7B-Think` | `d8d03802a525af6e346859adb9f39fad216f1bb8` |
+| RL step 800 | `allenai/Olmo-3-7B-Think` | `3839af72e48e9f372ab18e29ab7720b988aab52f` |
+| Final (after RL) | `allenai/Olmo-3-7B-Think` | `d97e442d7cc678210054dbcc9b440894d62c89a4` |
+| Tulu 3 DPO (before RL) | `allenai/Llama-3.1-Tulu-3-8B-DPO` | `a7beb67e33ffd01cc87ac3b46cadc1000985b8db` |
+| Tulu 3 (after RL, PPO) | `allenai/Llama-3.1-Tulu-3-8B` | `666943798adbde0b1aff34626007e26986a3c107` |
+| Tulu 3.1 (after RL, GRPO) | `allenai/Llama-3.1-Tulu-3.1-8B` | `46239c2d07db76b412e1f1b0b4542f65b81fe01f` |
+
+Judge versions are pinned in `rlvr/jobs.py`.

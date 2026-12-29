@@ -124,7 +124,7 @@ An independent audit and a new literature search changed the question once more.
 prompt sensitivity is known in general, and that 2610.31624 used its own judge prompt, not the benchmark's. What we did
 not find is a test of whether the judge's *prompt* changes a before/after RL result. So that is the claim to test hard.
 
-Spending cap for this phase: $20 on `tachyeoncodes`.
+Spending cap for this phase: $20.
 
 ## T7: is the prompt effect real, and what causes it?
 
@@ -206,7 +206,7 @@ this plan):
 
 R1 counts as replicated only if it is below 0 with corrected p < 0.05. Otherwise the report limits the instruction effect to
 Olmo. Secondary: each RL run alone, levels, the pushy effect, and R1 minus the Olmo gap. The two RL runs share a starting
-model, and all runs share scenarios, so they are not independent replications. Expected cost $4 to $5 on `tachyeoncodes`.
+model, and all runs share scenarios, so they are not independent replications. Expected cost $4 to $5.
 
 **Added after generation, before grading.** 2,245 of 2,280 answers are usable. The other 35 are empty, all from the GRPO model
 with the pushy prompt, which ended its turn at once. Each scenario keeps at least two usable answers per run. The primary

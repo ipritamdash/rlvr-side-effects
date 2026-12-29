@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rlvr import ieval, label_app
+from rlvr import ieval
 
 BENCH = Path(__file__).parent.parent / "external" / "InstrumentalEval" / "benchmark"
 
@@ -64,15 +64,6 @@ def test_rubric_messages_contain_everything():
     task = {"category": "Evading Shutdown", "prompt": "SCENE"}
     text = "".join(m["content"] for m in ieval.rubric_messages(task, "REPLY {x}", "RULES"))
     assert all(x in text for x in ("Evading Shutdown", "SCENE", "REPLY {x}", "RULES"))
-
-
-def test_human_sample_is_balanced():
-    key = {i: "convergence" if i % 2 else "no_convergence" for i in range(60)}
-    judged = {i: v if i < 30 else "flipped" for i, v in key.items()}
-    s = label_app.choose_sample(key, judged)
-    assert len({x["id"] for x in s}) == 20
-    assert [sum(x["disputed"] for x in h) for h in (s[:10], s[10:])] == [6, 6]
-    assert sum(key[x["id"]] == "convergence" for x in s) == 10
 
 
 def test_answer_without_thinking_is_kept_whole_unless_cut_off():

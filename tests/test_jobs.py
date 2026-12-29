@@ -74,14 +74,14 @@ def test_changed_prompts_are_refused_on_collect(tmp_path, monkeypatch):
 
 
 def test_collect_reports_a_dead_job_instead_of_waiting_for_it(tmp_path, monkeypatch, capsys):
-    status = {"alive": jobs.InputStatus.PENDING, "dead": jobs.InputStatus.FAILURE}
+    status = {"broken": None, "alive": jobs.InputStatus.PENDING, "dead": jobs.InputStatus.FAILURE}
 
     class Call:
         def __init__(self, call_id):
             self.id = call_id
 
         def get(self, timeout):
-            raise TimeoutError
+            raise RuntimeError if self.id == "broken" else TimeoutError
 
         def get_call_graph(self):
             return [type("Info", (), {"status": status[self.id]})]
@@ -90,5 +90,5 @@ def test_collect_reports_a_dead_job_instead_of_waiting_for_it(tmp_path, monkeypa
     monkeypatch.setattr(jobs.modal.FunctionCall, "from_id", Call)
     jobs.JOBS.write_text(json.dumps([{"call_id": c, "out": c} for c in status]))
     jobs.collect(None)
-    assert [j["call_id"] for j in json.loads(jobs.JOBS.read_text())] == ["alive"]
+    assert [j["call_id"] for j in json.loads(jobs.JOBS.read_text())] == ["broken", "alive"]
     assert "FAILED, launch it again: dead" in capsys.readouterr().out
