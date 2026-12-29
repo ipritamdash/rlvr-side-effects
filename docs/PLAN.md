@@ -211,3 +211,10 @@ model, and all runs share scenarios, so they are not independent replications. E
 **Added after generation, before grading.** 2,245 of 2,280 answers are usable. The other 35 are empty, all from the GRPO model
 with the pushy prompt, which ended its turn at once. Each scenario keeps at least two usable answers per run. The primary
 tests leave empty answers out, as everywhere else. A sensitivity check counts them as no convergence.
+
+**Status, 2026-12-30: answers done, grades pending.** The account reached its spending limit about four minutes into
+grading, with 12 to 17% done, and the partial grades were lost. Nobody saw any decision, so the plan above stands unchanged.
+The answers are in `data/answers.jsonl.gz` (experiment `tulu`). To finish, run this for each pair `paper,rubric`,
+`paper-para,rubric-para` and `paper-para2,rubric-para2`:
+
+    uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/tulu/*pushy.jsonl"

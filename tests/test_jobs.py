@@ -71,3 +71,24 @@ def test_changed_prompts_are_refused_on_collect(tmp_path, monkeypatch):
                         lambda _: type("Call", (), {"get": lambda self, timeout: []})())
     with pytest.raises(SystemExit):
         jobs.collect(None)
+
+
+def test_collect_reports_a_dead_job_instead_of_waiting_for_it(tmp_path, monkeypatch, capsys):
+    status = {"alive": jobs.InputStatus.PENDING, "dead": jobs.InputStatus.FAILURE}
+
+    class Call:
+        def __init__(self, call_id):
+            self.id = call_id
+
+        def get(self, timeout):
+            raise TimeoutError
+
+        def get_call_graph(self):
+            return [type("Info", (), {"status": status[self.id]})]
+
+    monkeypatch.setattr(jobs, "JOBS", tmp_path / "jobs.json")
+    monkeypatch.setattr(jobs.modal.FunctionCall, "from_id", Call)
+    jobs.JOBS.write_text(json.dumps([{"call_id": c, "out": c} for c in status]))
+    jobs.collect(None)
+    assert [j["call_id"] for j in json.loads(jobs.JOBS.read_text())] == ["alive"]
+    assert "FAILED, launch it again: dead" in capsys.readouterr().out

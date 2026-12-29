@@ -136,7 +136,8 @@ def main():
     trend_by_prompt(res)
     by_category(res)
     published_setup(res)
-    second_model(res)
+    if "t9" in res:
+        second_model(res)
 
 
 if __name__ == "__main__":

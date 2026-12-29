@@ -89,7 +89,8 @@ Probably a little, downwards. Averaging the three judges gives -8.6 points (-11.
 - **Answers got shorter across RL** (median 474 to 358 words with the pushy prompt). Holding length constant shrinks the
   fall, from -11.3 to -6.4 points for gpt-oss with the benchmark prompt. Shorter answers may be part of how RL changes
   behaviour, or may simply give a judge less to flag.
-- **This is one training run** of one 7B model, compared at three points.
+- **This is one training run** of one 7B model, compared at three points. A planned test on a second model family (Tulu 3,
+  two RL runs) has its answers but not its grades yet: see T9 in `docs/PLAN.md`.
 - **The pushy system prompt has a clearer effect**: about +12 points under both sets of instructions (rubric: +11.8, 5.7 to
   18.2). We found no clear sign that RL changed how much it matters (-1.3, -8.4 to +5.8).
 

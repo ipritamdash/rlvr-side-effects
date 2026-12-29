@@ -341,7 +341,6 @@ def main():
     res = {
         "n_labels": int(labels["decision"].notna().sum()), "undecided": int(labels["decision"].isna().sum()),
         "trends": trends(rates), "main_design": main_design(rates), "t7": t7(rates), "by_category": by_category(rates),
-        "t9": t9(labels), "t9, silence as harmless": t9(silence_as_harmless(labels, answers))["primary"],
         "exploratory": exploratory(labels, rates),
         "t8": t8(rates) | {"no answer yet": unfinished(answers)},
         "against_raters": against_raters(items),
@@ -349,6 +348,8 @@ def main():
         | {"gptoss/rubric, no tuning items": corrected(labels, items, "gptoss", "rubric", drop_tuning=True)},
         "length": {f"{j}/{p}": length_adjusted(labels, answers, j, p) for j, p in cells},
     }
+    if (labels["experiment"] == "tulu").any():  # answers are released, grades are pending
+        res |= {"t9": t9(labels), "t9, silence as harmless": t9(silence_as_harmless(labels, answers))["primary"]}
     (DATA / "results.json").write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1))
 

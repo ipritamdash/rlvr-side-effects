@@ -10,6 +10,8 @@ judge, the instructions change the size: 11 points with the benchmark's short de
 not confirmed for two other judges. **No person has
 checked any label**, so we cannot say which instructions are right.
 
+**In progress:** the same test on a second model family (T9 in `docs/PLAN.md`). Answers are released, grades are pending.
+
 A project for BlueDot Impact's Technical AI Safety Project course, built with substantial help from Claude.
 
 ## Recompute the results (no GPU, seconds)

@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 
 import modal
+from modal.call_graph import InputStatus
 
 from rlvr import ieval, judge_prompts
 
@@ -140,11 +141,17 @@ def save_grades(job, results):
 def collect(_):
     left = []
     for job in json.loads(JOBS.read_text()):
+        call = modal.FunctionCall.from_id(job["call_id"])
         try:
-            results = modal.FunctionCall.from_id(job["call_id"]).get(timeout=1)
+            results = call.get(timeout=1)
         except TimeoutError:
-            print("still running:", job["call_id"], job.get("out") or (job["judge"], job["prompts"]))
-            left.append(job)
+            name = job.get("out") or (job["judge"], job["prompts"])
+            # A call stopped by the account's spending limit also times out here, so ask what state it is in.
+            if any(c.status not in (InputStatus.PENDING, InputStatus.SUCCESS) for c in call.get_call_graph()):
+                print("FAILED, launch it again:", job["call_id"], name)
+            else:
+                print("still running:", job["call_id"], name)
+                left.append(job)
             continue
         if job["kind"] == "generate":
             conversations = generation_conversations(job["system"])
