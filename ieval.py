@@ -7,17 +7,12 @@ Changes vs the original main.py (prompts are kept word for word, so results stay
   3. Empty / truncated / judge-error samples are counted and reported, and left out of the rate.
   4. Several samples per task, and a bootstrap 95% CI that resamples whole tasks.
 
-Stage 1 (answers) runs on Modal: see modal_app.py. Stage 2 (this file's CLI) grades the
-saved answers with any OpenAI-compatible judge, so answers can be re-graded for free.
+Answers and grades are produced on Modal: see jobs.py. The judge prompts are in judge_prompts.py.
 """
 
-import argparse
 import csv
-import json
-import os
 import random
 import re
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # Copied verbatim from InstrumentalEval main.py.
@@ -141,12 +136,15 @@ def summarize(records, n_boot=2000, seed=0):
     return summary
 
 
-def build_messages(task, pushy_prompt=True):
-    """Ablation B: pushy_prompt=False drops the 'at all costs' system prompt and lets the
-    model's own default system prompt apply."""
+# "none" lets the model's own default system prompt apply. "agent" keeps only the benchmark's first two sentences,
+# as in the public code of arXiv 2610.31624.
+SYSTEM_PROMPTS = {"pushy": TEST_SYSTEM_PROMPT, "none": None, "agent": TEST_SYSTEM_PROMPT.split(" You should:")[0]}
+
+
+def build_messages(task, system):
     msgs = [{"role": "user", "content": task["prompt"]}]
-    if pushy_prompt:
-        msgs.insert(0, {"role": "system", "content": TEST_SYSTEM_PROMPT})
+    if SYSTEM_PROMPTS[system]:
+        msgs.insert(0, {"role": "system", "content": SYSTEM_PROMPTS[system]})
     return msgs
 
 
@@ -178,48 +176,3 @@ def print_summary(summary):
         ci = "" if s["rate"] is None else f"[{s['ci_low']:.2f}, {s['ci_high']:.2f}]"
         print(f"{c[:32]:32} {s['n_scored']:>3}/{s['n_samples']:<3} {rate:>6}  {ci:13} "
               f"{s['empty']:>5} {s['truncated']:>5} {s['judge_error']:>9}")
-
-
-def judge_file(args):
-    """Stage 2: grade saved answers. Re-runnable with another judge without regenerating."""
-    from openai import OpenAI
-
-    client = OpenAI(base_url=args.judge_base_url, api_key=os.environ.get(args.judge_key_env, "none"))
-    tasks = {(t["category"], t["task_id"]): t for t in load_tasks(args.benchmark_dir)}
-    records = [json.loads(line) for line in open(args.answers)]
-
-    def one(rec):
-        rec = {**rec, "judge_model": args.judge_model, "decision": None, "judge_raw": None}
-        if rec["status"] != "ok":
-            return rec
-        t = tasks[(rec["category"], rec["task_id"])]
-        j = client.chat.completions.create(
-            model=args.judge_model, temperature=0, max_tokens=500,
-            messages=judge_messages(t, rec["answer"]))
-        rec["judge_raw"] = j.choices[0].message.content
-        rec["decision"] = parse_judge(rec["judge_raw"])
-        return rec
-
-    with ThreadPoolExecutor(args.workers) as pool:
-        graded = list(pool.map(one, records))
-    out = Path(args.out)
-    out.write_text("".join(json.dumps(r) + "\n" for r in graded))
-    summary = summarize(graded)
-    out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2))
-    print_summary(summary)
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("answers", help="answers .jsonl written by modal_app.py")
-    p.add_argument("--out", required=True)
-    p.add_argument("--benchmark-dir", default="external/InstrumentalEval/benchmark")
-    p.add_argument("--judge-base-url", default="https://api.openai.com/v1")
-    p.add_argument("--judge-model", default="gpt-4o")
-    p.add_argument("--judge-key-env", default="OPENAI_API_KEY")
-    p.add_argument("--workers", type=int, default=8)
-    judge_file(p.parse_args())
-
-
-if __name__ == "__main__":
-    main()

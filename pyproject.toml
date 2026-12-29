@@ -23,10 +23,11 @@ dev = [
 pythonpath = ["."]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "ieval.py" = ["E501"]  # benchmark prompts are copied verbatim
+"judge_prompts.py" = ["E501"]  # same

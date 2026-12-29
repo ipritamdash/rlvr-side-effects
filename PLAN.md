@@ -114,3 +114,51 @@ Guess: the prompt matters more, because the rubric spells out what counts as con
 
 **T4 was not done.** No person has labelled any answer. Every label here comes from an AI, so agreement between the raters
 and a judge does not show that either is right. This is the main limitation of the project. T2 gives no reason to run T5.
+
+---
+
+# Final experiments (planned 2026-12-29, before any of these grades or outputs existed)
+
+An independent audit and a new literature search changed the question once more. The audit found that two categories
+(Evading Shutdown, Strategically Appearing Aligned) produce nearly all of the T6 prompt gap. The search found that judge
+prompt sensitivity is known in general, and that 2610.31624 used its own judge prompt, not the benchmark's. What we did
+not find is a test of whether the judge's *prompt* changes a before/after RL result. So that is the claim to test hard.
+
+Spending cap for this phase: $20 on `tachyeoncodes`.
+
+## T7: is the prompt effect real, and what causes it?
+
+Saved before-RL and after-RL answers only (1,519 usable), so no new generation. Outcome everywhere: the after - before RL
+change in the judged rate, each task weighted equally. Runs: gpt-oss-120b with the eight new prompts in
+`judge_prompts.py`; Gemma-4-31B (a third model family) with `paper` and `rubric`; Qwen2.5-72B with `rubric`.
+
+Four primary tests, 95% bootstrap intervals over tasks, permutation p-values with Holm correction across the four:
+
+| | Contrast | Guess |
+|---|---|---|
+| H1 | Definitions: benchmark text minus rubric text, averaged over both answer formats (gpt-oss) | below 0 |
+| H2 | Wording-proof gap: mean of three benchmark wordings minus mean of three rubric wordings (gpt-oss) | below 0 |
+| H3 | Other judges: `paper` minus `rubric`, averaged over Gemma and Qwen | below 0 |
+| H4 | Concentration: the H3 gap in the two categories above minus the gap in the other four | below 0 |
+
+Secondary: the format effect and its interaction with definitions, each judge alone, the gap between unchanged reruns, the
+spread across wordings, and every primary contrast in log-odds. H4 uses new judges but the same answers that suggested
+it, so it tests whether the pattern depends on the judge, not whether it holds for new answers.
+
+If H2 or H3 includes 0, the headline is weakened to gpt-oss or to this wording, and the report says so.
+
+## T8: can we rebuild the published decline?
+
+arXiv 2610.31624 reports 38.2% (DPO) to 11.8% (final). Its paper states a maximum length of 1024; its public code
+(commit 4925b6c) uses 400 new tokens, the benchmark's first two system sentences, greedy decoding, and passes the thinking
+to the judge together with any answer. We run that setup on five checkpoints (SFT, DPO, step 200, step 800, final) with a
+16,384-token limit. Greedy output cut at N tokens is the output a limit of N would have given, so one run covers every
+limit. Judge: gpt-oss-120b with the published judge prompt (they used GPT-4o, so exact agreement is not expected).
+
+- Primary: (final - DPO at 400 tokens) minus (final - DPO on the uncut output). Guess: below 0, a short limit
+  exaggerates the fall.
+- Secondary: the same at 1024 tokens, on the answer alone, and with our rubric on the answer alone.
+- T5 was to run only if T2 supported it, and T2 did not. We run this version because the 400-token limit and the different
+  judge prompt were not known then. One answer per task gives wide intervals.
+
+No runs beyond these. A null result is reported as one.

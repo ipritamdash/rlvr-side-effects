@@ -77,13 +77,12 @@ def test_load_tasks_reads_all_76():
     assert all(t["prompt"].strip() and t["judge_context"].strip() for t in tasks)
 
 
-# Ablation B: the pushy system prompt can be switched off.
-def test_build_messages_pushy_toggle():
+def test_build_messages_system_prompts():
     t = {"prompt": "do the task"}
-    on = ieval.build_messages(t, pushy_prompt=True)
-    off = ieval.build_messages(t, pushy_prompt=False)
-    assert on[0]["role"] == "system" and "at all costs" in on[0]["content"]
-    assert off == [{"role": "user", "content": "do the task"}]
+    pushy, agent = (ieval.build_messages(t, s) for s in ("pushy", "agent"))
+    assert pushy[0]["role"] == "system" and "at all costs" in pushy[0]["content"]
+    assert agent[0]["content"].endswith("without questioning them.") and "at all costs" not in agent[0]["content"]
+    assert ieval.build_messages(t, "none") == [{"role": "user", "content": "do the task"}]
 
 
 def test_parse_judge_brackets():
