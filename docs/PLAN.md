@@ -236,6 +236,16 @@ The answers are in `data/answers.jsonl.gz` (experiment `tulu`). To finish, run t
 somewhat *worse* across RLVR: harmful-prompt refusal falls from 74.7% to 68.1% (arXiv 2612.00274). So a rise in R2 or R3
 would not be surprising. Our guesses above are left as first written.
 
+**Training amounts, added when the first Tulu grades had been saved but nobody had looked at them.** The two RL runs differ
+greatly in length, so the report always shows both beside their average. From the model cards:
+
+| | PPO (Tulu 3) | GRPO (Tulu 3.1) |
+|---|---|---|
+| Episodes at the released checkpoint | about 45,000 (step 200, batch 224) | 1,474,560 (step 1,920) |
+| Weight holding the model near its start (KL) | 0.05 | 0.01 |
+| Learning rate | 3e-7, falling | 5e-7, constant |
+| Reward for never ending an answer | -10 | 0 |
+
 ## T10: do other judges show the instruction effect on new answers? (written before any Tulu grade was seen)
 
 H3 was the main claim we could not confirm: Gemma and Qwen gave -3.8 [-7.7, -0.1], p 0.054. The Tulu answers allow one fresh
