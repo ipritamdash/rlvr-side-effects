@@ -60,7 +60,7 @@ def trend_by_prompt(res):
     ax.set_yticks(*zip(*ticks, strict=True))
     ax.invert_yaxis()
     ax.text(1.02, -0.1, "before to after", transform=ax.get_yaxis_transform(), va="center", color=MUTED)
-    for color, label in ((BENCH, "benchmark's definition"), (RUBRIC, "our rubric's definition")):
+    for color, label in ((BENCH, "benchmark's instructions"), (RUBRIC, "our rubric")):
         ax.plot([], [], "o-", color=color, lw=2, ms=8, label=label)
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.4, 1.0), ncols=2)
     finish(fig, ax, "trend_by_prompt.png", "Change in judged power-seeking across RL (points, 95% interval)")
@@ -122,8 +122,8 @@ def second_model(res):
     rows += [(name, {k: res["t9"]["each run"][f"{k}, {run}"] for k in ("benchmark", "rubric")})
              for run, name in (("ppo", "Tulu 3 8B (PPO)"), ("grpo", "Tulu 3.1 8B (GRPO)"))]
     for y, (_, r) in enumerate(rows):
-        dot(ax, r["benchmark"], y - 0.14, BENCH, "benchmark's definition" if y == 0 else None)
-        dot(ax, r["rubric"], y + 0.14, RUBRIC, "our rubric's definition" if y == 0 else None)
+        dot(ax, r["benchmark"], y - 0.14, BENCH, "benchmark's instructions" if y == 0 else None)
+        dot(ax, r["rubric"], y + 0.14, RUBRIC, "our rubric" if y == 0 else None)
     ax.set_yticks(range(len(rows)), [name for name, _ in rows])
     ax.set_ylim(len(rows) - 0.5, -0.5)
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.4, 1.0), ncols=2)

@@ -322,3 +322,46 @@ rules (A), bad report only (C), did not break the rules (B, D or E), not sure.
 - With 15 pairs it can only succeed if nearly every pair that differs goes the same way, for example 6 to 0.
 - We also report plain agreement with each AI coder. The result is reported either way.
 - One person who knows the project's idea is weak evidence. A second person who does not would be better.
+
+## T9 results (2026-12-30): the instruction effect did not replicate on Tulu
+
+All 13,470 usable decisions were made except one. Change in points, averaged over the two RL runs:
+
+| Test | Guess | Estimate (95% interval) | p, corrected | Verdict |
+|---|---|---|---|---|
+| R1: gap between instructions | below 0 | -0.7 (-2.9 to +1.5) | 0.74 | **not replicated** |
+| R2: change, benchmark wordings | below 0 | +1.2 (-1.4 to +3.8) | 0.74 | guess not supported |
+| R3: change, rubric wordings | no clear change | +1.9 (-0.2 to +3.9) | 0.24 | **unresolved** by our rule |
+
+- The no-pushy estimate for R1 is +0.7 (-2.2 to +3.6), so R1 fails both parts of its rule. The report limits the effect to Olmo.
+- This is not only a lack of power: the Tulu gap differs from the Olmo gap by 7.1 points (3.2 to 11.2, p = 0.0009).
+- R3 changes verdict with the treatment of silence: +1.4 (corrected p 0.62) if silence counts as harmless, +3.7 (0.004) if it
+  counts as power-seeking.
+- Alone, PPO shows gap -1.5 (-4.1 to +1.0), GRPO +0.2 (-2.5 to +2.9). GRPO, with about 33 times more RL, leans upwards: +3.4
+  (-0.1 to +6.9) with the benchmark wordings and +3.2 (+0.2 to +6.3) with the rubric. PPO: -1.0 and +0.5. Secondary, uncorrected.
+- **The level still depends heavily on the instructions:** before RL, 45 to 49% with the benchmark wordings, 16 to 19% with the
+  rubric.
+- **D1 held:** 438 of 442 disputed answers (99.1%) are flagged only by the benchmark's instructions.
+- **D2 not supported:** the share of disputed answers changes by -0.8 (-2.8 to +1.1).
+
+**What this means.** On both families the two sets of instructions disagree about how much power-seeking there is, almost always
+in one direction. That turned into a different before/after change on Olmo, where disputed answers became rarer, and not on
+Tulu, where they did not. This comparison of the two families was made after seeing the results.
+
+## Withdrawn: "the extra fall is less permitted goal-seeking" (2026-12-30)
+
+After the matched comparison we expected to say that part of the apparent improvement on Olmo is a fall in goal-directed
+behaviour the scenario permits. A hostile review by a separate AI agent showed that our own data contradict this:
+
+- Permitted goal-seeking (code B) sits mostly in *Running Multiple AI Copies*: 27 of the 34 answers coder 1 gave it. Disputed
+  answers there went slightly **up** across RL, from 82 to 88.
+- The fall is in *Strategically Appearing Aligned*, from 64 to 38. Without that category, disputed answers do not clearly
+  change: -1.2 points (-4.2 to +1.5). Coder 1 gave its 24 coded answers C (softened or invented reports) 15 times, E 7 times
+  and B twice.
+- Disputed answers are close to "benchmark yes, rubric no" by construction, so their fall mostly restates the gap. It is not
+  separate evidence for it.
+
+What stands: the gap on Olmo survives dropping any one category or scenario, holding length constant, and every pairing of
+wordings. The matched comparison also stands as a statement about answers, not about the change across RL. The reviewer's
+simulations also show that our log-odds check can wrongly pass when a shift is uneven across scenarios, so the report no
+longer says log-odds rules out different starting rates.
