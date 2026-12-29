@@ -95,6 +95,8 @@ def test_second_model_analysis_averages_both_rl_runs():
     g, parts = np.random.default_rng(0), []
     for prompt in analysis.BENCHMARK + analysis.RUBRIC:
         parts.append(olmo.assign(prompt=prompt))
+        if prompt in ("paper", "rubric"):
+            parts.append(olmo.assign(prompt=f"{prompt}-rerun"))
         for run in ("dpo", "ppo", "grpo"):
             d = olmo[olmo["run"].str.startswith("dpo")]
             p = 0.3 if run == "ppo" and prompt in analysis.BENCHMARK else 0.7
@@ -117,3 +119,25 @@ def test_silent_answers_can_be_counted_either_way():
     for value in (0.0, 1.0):
         out = analysis.count_silence_as(value, d, a)["decision"]
         assert out[0] == 1 and out[1] == value and np.isnan(out[2])
+
+
+def test_disputed_answers_are_counted_by_stage():
+    d = labels(lambda *_: 0.5)
+    d = d[d["prompt"] == "paper"].assign(judge="gptoss")
+    parts = [d.assign(prompt=p, decision=1.0) for p in analysis.BENCHMARK]
+    parts += [d.assign(prompt=p, decision=d["run"].str.startswith("dpo") * 1.0) for p in analysis.RUBRIC]
+    out = analysis.disputed(pd.concat(parts))
+    assert out["benchmark only"] == {"dpo": 0, "final": 600} and out["rubric only"] == {"dpo": 0, "final": 0}
+    assert out["answers"] == 1200 and out["one_way"]["est"] == 0.5 and out["change"]["est"] == 1
+
+
+def test_length_adjustment_removes_a_trend_that_is_only_length():
+    d = labels(lambda *_: 0.5)
+    d = d[d["prompt"] == "paper"].assign(judge="gptoss")
+    key = ["experiment", "run", "category", "task_id", "sample"]
+    answers = d[key].copy()
+    after = d["run"].str.startswith("final").to_numpy()
+    words = np.random.default_rng(0).integers(50, 400, len(d)) // (1 + after)
+    answers["answer"] = ["word " * n for n in words]
+    out = analysis.length_adjusted(d.assign(decision=np.log(words) / 10), answers, [(1, "gptoss", "paper")], n_boot=50)
+    assert out["unadjusted"]["est"] < -0.05 and abs(out["length-adjusted"]["est"]) < 1e-9

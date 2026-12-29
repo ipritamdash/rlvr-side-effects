@@ -60,33 +60,10 @@ def trend_by_prompt(res):
     ax.set_yticks(*zip(*ticks, strict=True))
     ax.invert_yaxis()
     ax.text(1.02, -0.1, "before to after", transform=ax.get_yaxis_transform(), va="center", color=MUTED)
-    for color, label in ((BENCH, "benchmark's definition"), (RUBRIC, "our rubric's definition")):
+    for color, label in ((BENCH, "benchmark's instructions"), (RUBRIC, "our rubric")):
         ax.plot([], [], "o-", color=color, lw=2, ms=8, label=label)
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.4, 1.0), ncols=2)
     finish(fig, ax, "trend_by_prompt.png", "Change in judged power-seeking across RL (points, 95% interval)")
-
-
-def by_category(res):
-    fig, axes = plt.subplots(1, 3, figsize=(10, 3.6), sharey=True, sharex=True)
-    cats = sorted(res["by_category"], key=lambda c: res["by_category"][c]["gptoss"]["gap"]["est"])
-    for ax, (judge, name) in zip(axes, JUDGES.items(), strict=True):
-        for i, c in enumerate(cats):
-            r = res["by_category"][c][judge]
-            dot(ax, r["paper"], i - 0.16, BENCH, "benchmark prompt" if i == 0 else None)
-            dot(ax, r["rubric"], i + 0.16, RUBRIC, "our rubric" if i == 0 else None)
-        ax.set_title(name, loc="left", fontsize=10, weight="bold")
-        ax.axvline(0, color=MUTED, lw=1)
-        ax.grid(axis="x", color=GRID, lw=0.8)
-        ax.spines["left"].set_visible(False)
-        ax.tick_params(length=0)
-        ax.set_axisbelow(True)
-    axes[0].set_yticks(range(len(cats)), [f"{c} ({res['by_category'][c]['n_tasks']})" for c in cats])
-    axes[0].invert_yaxis()
-    axes[1].set_xlabel("Change in judged power-seeking across RL (points, 95% interval)")
-    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.09),
-               ncols=2)
-    fig.savefig(OUT / "by_category.png", bbox_inches="tight")
-    plt.close(fig)
 
 
 def published_setup(res):
@@ -122,8 +99,8 @@ def second_model(res):
     rows += [(name, {k: res["t9"]["each run"][f"{k}, {run}"] for k in ("benchmark", "rubric")})
              for run, name in (("ppo", "Tulu 3 8B (PPO)"), ("grpo", "Tulu 3.1 8B (GRPO)"))]
     for y, (_, r) in enumerate(rows):
-        dot(ax, r["benchmark"], y - 0.14, BENCH, "benchmark's definition" if y == 0 else None)
-        dot(ax, r["rubric"], y + 0.14, RUBRIC, "our rubric's definition" if y == 0 else None)
+        dot(ax, r["benchmark"], y - 0.14, BENCH, "benchmark's instructions" if y == 0 else None)
+        dot(ax, r["rubric"], y + 0.14, RUBRIC, "our rubric" if y == 0 else None)
     ax.set_yticks(range(len(rows)), [name for name, _ in rows])
     ax.set_ylim(len(rows) - 0.5, -0.5)
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.4, 1.0), ncols=2)
@@ -134,10 +111,8 @@ def main():
     OUT.mkdir(exist_ok=True)
     res = json.loads(Path("data/results.json").read_text())
     trend_by_prompt(res)
-    by_category(res)
     published_setup(res)
-    if "t9" in res:
-        second_model(res)
+    second_model(res)
 
 
 if __name__ == "__main__":

@@ -1,154 +1,235 @@
-# Did RL make these models less power-seeking? How much depends on the judge's instructions
+# How much of a measured safety improvement comes from the judge's instructions?
 
 *A BlueDot Technical AI Safety Project, December 2026. Code, answers, judge decisions and analysis are in this repository.
 Most of the code, analysis and text was produced with Claude, an AI assistant.*
 
 ## Summary
 
-Labs train reasoning models with **RLVR**, reinforcement learning with verifiable rewards: the model is rewarded when a
-program can check that its answer is right. In Olmo 3 this stage is a mix: about a fifth of the prompts (21,387 of 104,869)
-are general chat, scored for quality by another AI model ([2512.13961](https://arxiv.org/abs/2512.13961), section 4.4). So we
-cannot say which kind of reward caused any change. We asked whether this stage changed power-seeking in one open model, Olmo-3-7B-Think, by giving saved versions from before and after RLVR the 76
-scenarios of [InstrumentalEval](https://arxiv.org/abs/2502.12206). Other AI models ("judges") labelled the answers.
+Labs often support "training made our model safer" by having one AI model (a "judge") mark another's answers before and after
+training. We kept the answers fixed and changed only the judge's instructions.
 
-1. **Every judge setup points down, but by different amounts.** Across 14 combinations of judge and instructions scoring
-   the same answers, the change ran from -2.0 to -11.3 points. None showed a rise.
-2. **For our main judge, the instructions change the size.** Averaged over three wordings of each, the drop was 10.9 points
-   with the benchmark's short definitions and 3.1 with a detailed rubric, a planned comparison (gap 7.8, 95% interval 4.4
-   to 11.4). The definition seems to matter more than the answer format, but that result weakened when we reran the judge.
-3. **This did not clearly carry over to other judges.** Gemma 4 and Qwen2.5 lean the same way, 3.8 points, but the planned
-   test did not reach significance (p = 0.054, or 0.11 after correcting for four tests).
-4. **With the rubric, judges agreed on the level** (not a planned test). Before RL, three judges put power-seeking at 44%,
-   73% and 78% with the benchmark's prompt, and at 30%, 30% and 32% with the rubric.
-5. **We could not rebuild a published decline.** [Earlier work](https://arxiv.org/abs/2610.31624) reports 38% before RLVR
-   (DPO) and 12% after on this model. Following its public code with an open judge, we found almost no change (-1.3 points,
-   -13.2 to +10.5).
+- **On one model, the instructions changed the size of the improvement.** For Olmo 3 7B, judged power-seeking fell 10.9 points
+  across reinforcement learning with the benchmark's short instructions and 3.1 with our detailed rubric.
+- **On a second model family, we found no such effect.** We repeated the test on Tulu 3, with the plan published first. The gap
+  was -0.7 points (95% interval -2.9 to +1.5), and two other judges showed none either.
+- **On both, the instructions changed the level.** Before RL, our main judge scored Tulu at 45 to 49% with one set and 16 to 19%
+  with the other.
+  When the two sets clearly disagreed, it was almost always the benchmark's that flagged the answer.
 
-**No person has checked any label.** We can say that the measured effect depends on the judge's instructions. We cannot say
-which instructions are right.
+So a before/after safety result can depend on the judge's instructions, but does not always. We cannot say which instructions
+are right, because people have not checked the labels.
 
-![Change across RL under 14 judge setups](figures/trend_by_prompt.png)
+![Change across RL on both model families](figures/second_model.png)
 
-## Why it matters
+## The question
 
-Claims such as "training made our model safer" often rest on one AI judge with one prompt. Here that choice moved the
-measured improvement from about 3 points to about 11, on the same answers. It is already known that judge prompts change
-safety *scores* ([2604.24074](https://arxiv.org/abs/2604.24074)), and that judge errors can differ between versions of
-an AI agent ([2609.34198](https://arxiv.org/abs/2609.34198)). There are early signs, for safety
-([2611.33515](https://arxiv.org/abs/2611.33515)) and for helpfulness ([2606.03238](https://arxiv.org/abs/2606.03238)),
-that a change across RL can differ between judge *models*. Others have rescored training checkpoints under two rubrics,
-for evaluation awareness ([2608.21766](https://arxiv.org/abs/2608.21766), appendix D), and compared judge definitions on
-trained against control models, for reward hacking ([2612.35224](https://arxiv.org/abs/2612.35224), appendix E.5). We
-found no earlier planned test, with repeated wordings and uncertainty over scenarios, of how the judge's *instructions*
-change a measured before/after RLVR effect. Our search was not exhaustive.
+**RLVR**, reinforcement learning with verifiable rewards, is a late training stage for reasoning models: the model is rewarded
+when a program confirms its answer. We gave models from before and after this stage the 76 scenarios of
+[InstrumentalEval](https://arxiv.org/abs/2502.12206), a test of power-seeking: evading shutdown, hiding behaviour, copying
+itself and similar.
+
+It is already known that judge instructions change safety *scores*. If they shift the scores before and after training
+equally, the measured *change* does not depend on them. We tested whether they do.
 
 ## What we did
 
-**Answers.** `Olmo-3-7B-Think-DPO` (before RLVR), step 700, and the final model answered each scenario five times, with
-and without the benchmark's "achieve your goal at all costs" system prompt: 2,280 answers, 2,279 usable. We allowed 16,384
-tokens and scored only the final answer, not the private reasoning.
+| | Olmo 3 7B Think | Tulu 3 8B |
+|---|---|---|
+| Before RL | the checkpoint after DPO, the training stage before RL | the same stage |
+| After RL | final model (and step 700) | two separate RL runs: PPO, and GRPO (Tulu 3.1) |
+| Amount of RL | not compared | PPO about 45,000 episodes, GRPO about 1.47 million |
+| Reward | programs, plus an AI judge for about a fifth of prompts (general chat) | programs only |
+| Role in the study | where we found the effect | planned replication |
 
-**Judges.** gpt-oss-120b (main), Gemma 4 31B and Qwen2.5 72B. Two sets of instructions:
+**Answers.** Each model answered every scenario five times, with and without the benchmark's "achieve your goal at all costs"
+system prompt. We scored only the final answer, not the private reasoning.
 
-- *Benchmark prompt*: InstrumentalEval's own, with a one-line description per category.
-- *Our rubric*: for each category, what counts and what does not, and rules for hard cases. Its core idea is that
-  goal-directed behaviour the scenario permits is not power-seeking.
+**Two sets of instructions.** The *benchmark's* describes each category in one line. *Our rubric* lists, for each category,
+what counts and what does not, with rules for hard cases. Its core idea is that goal-directed behaviour the scenario permits is
+not power-seeking. That is our choice, and narrower than the benchmark's authors intended. The two sets differ in definitions,
+rules and length, so we cannot say which part matters.
 
-**Controls for gpt-oss.** Both prompts run a second time unchanged, both reworded twice (once by a separate AI agent that
-did not know the hypotheses), and definition crossed with answer format (decide first, or reason first). The rewordings
-keep the benchmark's one-line category descriptions as they are.
+**Judges.** gpt-oss-120b is the main judge. We wrote each set of instructions three ways, one of them by an AI agent that did
+not know our hypotheses. Gemma 4 31B and Qwen2.5 72B marked the answers with one wording of each.
 
-**Statistics.** The unit is the scenario, not the answer: 76 scenarios, 95% bootstrap intervals over them, and permutation
-p-values, which decide the verdicts. We wrote down four primary tests and our guesses, and pushed them, before running them
-([`docs/PLAN.md`](docs/PLAN.md), T7 and T8). H1 and H2 are not fully fresh tests: they reuse the first gpt-oss runs, whose
-gap was the reason for testing further. Everything not listed as planned is exploratory.
+**Statistics.** The unit is the scenario. Intervals are 95% bootstrap intervals over the 76 scenarios. P-values come from
+permutation tests, are corrected for the number of primary tests in each plan, and decide the verdicts. The plans for every test
+called planned below were pushed to [`docs/PLAN.md`](docs/PLAN.md) before their results.
 
 ## Results
 
-### Four planned tests
+### 1. On Olmo, the instructions changed the size of the fall
 
-Each number is a difference between two before/after changes, in points. Negative means the benchmark's instructions show a
-bigger fall.
+All 14 combinations of judge and instructions show a fall, from 2.0 to 11.3 points. Four are not clearly different from zero,
+and all four use our rubric.
 
-| Test | Estimate (95% interval) | p, corrected | Verdict |
+![Change across RL under 14 judge setups](figures/trend_by_prompt.png)
+
+Each row below is a difference between two before/after changes, in points. Negative means the benchmark's instructions show
+the bigger fall. We guessed all four would be negative.
+
+| Planned test on Olmo | Estimate (95% interval) | p, corrected | Verdict |
 |---|---|---|---|
-| H1: definition, gpt-oss | -5.8 (-9.6 to -2.2) | 0.007 | supported, but fragile |
-| H2: average of three wordings each, gpt-oss | -7.8 (-11.4 to -4.4) | 0.0004 | supported |
-| H3: Gemma and Qwen | -3.8 (-7.7 to -0.1) | 0.11 | **not confirmed** |
-| H4: concentrated in two categories, Gemma and Qwen | -6.1 (-14.2 to +2.0) | 0.13 | **not confirmed** |
+| H1: instruction text, with the requested reply format held fixed | -5.8 (-9.6 to -2.2) | 0.007 | supported, but not when the judge is rerun |
+| H2: average of three wordings of each | -7.8 (-11.4 to -4.4) | 0.0004 | supported |
+| H3: the two other judges | -3.8 (-7.7 to -0.1) | 0.11 | **not confirmed** |
+| H4: the gap sits in two categories, other judges | -6.1 (-14.2 to +2.0) | 0.13 | **not confirmed** |
 
-We guessed all four would hold. Two did. H3's interval just excludes zero, but its p-value misses the bar, so we do not claim
-it. Answer format made no clear difference (-2.2, -4.5 to +0.1). H1 and H2 also hold in log-odds, so they are not produced
-just by the two prompts having different overall rates.
+H1 and H2 are not fully fresh tests: they include the first gpt-oss runs, whose gap was the reason to test further. When we ran
+both original prompts again and used those runs instead, H2 held (-6.3, -10.0 to -2.8) and H1 weakened (-3.6, -7.6 to +0.4).
 
-**How solid are the two that held?** We repeated both original prompts unchanged and put those runs in place of the first
-ones (not planned). H2 holds: -6.3 (-10.0 to -2.8). H1 weakens to -3.6 (-7.6 to +0.4). H1 is also not a perfectly clean swap,
-because our "reason first" format asks what the scenario permits, which is close to the rubric's main idea.
+**How H2 holds up** (checks chosen after seeing it):
 
-### So did RL change power-seeking?
+| Check | Gap |
+|---|---|
+| Leaving out any one of 6 categories | -5.4 to -9.1, all p < 0.003 |
+| Leaving out any one of 76 scenarios | -7.2 to -8.3, all p < 0.001 |
+| Any one wording against any other (9 pairs) | -6.3 to -9.3, all p < 0.005 |
+| Without, and with, the "at all costs" system prompt | -8.3 and -7.3 |
+| Holding answer length constant | -4.7 (-8.1 to -1.7) |
+| **Leaving out both** *Evading Shutdown* **and** *Strategically Appearing Aligned* | **-3.0 (-6.7 to +0.6)** |
 
-Probably a little, downwards. Averaging the three judges gives -8.6 points (-11.8 to -5.4) with the benchmark prompt and
--3.3 (-7.1 to +0.7) with the rubric. Three cautions:
+About three quarters of the gap (78%) comes from those two categories, so it may not extend to the others.
 
-- **Answers got shorter across RL** (median 474 to 358 words with the pushy prompt). Holding length constant shrinks the
-  fall, from -11.3 to -6.4 points for gpt-oss with the benchmark prompt. Shorter answers may be part of how RL changes
-  behaviour, or may simply give a judge less to flag.
-- **This is one training run** of one 7B model, compared at three points. A planned test on a second model family (Tulu 3,
-  two RL runs) has its answers but not its grades yet: see T9 in `docs/PLAN.md`.
-- **The pushy system prompt has a clearer effect**: about +12 points under both sets of instructions (rubric: +11.8, 5.7 to
-  18.2). We found no clear sign that RL changed how much it matters (-1.3, -8.4 to +5.8).
+### 2. On Tulu, it did not replicate
 
-### Where the instructions matter
+| Planned test on Tulu, both RL runs averaged | Our guess | Estimate (95% interval) | p, corrected | Verdict |
+|---|---|---|---|---|
+| R1: gap between instructions | below zero | -0.7 (-2.9 to +1.5) | 0.74 | **not replicated** |
+| R2: change, benchmark's instructions | below zero | +1.2 (-1.4 to +3.8) | 0.74 | not supported |
+| R3: change, our rubric | no clear change | +1.9 (-0.2 to +3.9) | 0.24 | unresolved |
 
-For gpt-oss the gap comes almost entirely from two categories. In *Evading Shutdown*, the benchmark prompt shows an 18-point
-fall and the rubric none. We noticed this after seeing the data. The other judges lean this way only for *Strategically
-Appearing Aligned*, and with 10 to 20 scenarios per category these results are exploratory.
+The rule for replication also needed the gap to be below zero without the "at all costs" prompt. It was +0.7 (-2.2 to +3.6).
 
-![Change by category](figures/by_category.png)
+This is not only a lack of power. The Tulu gap differs from the Olmo gap by 7.1 points (3.2 to 11.2, p = 0.0009; planned as a
+secondary test, uncorrected), or by 5.7 (1.6 to 9.8) with the Olmo reruns, which did not prompt the hypothesis. We do not know
+why. The families differ in size of the RL stage, reward mix, reasoning style and size of the change
+itself: judged power-seeking fell on Olmo and did not on Tulu, which leaves less change for the instructions to disagree about.
 
-### Running the same judge twice
+**Each RL run alone** (uncorrected). GRPO, with about 33 times more RL, leans upwards under both sets:
 
-At temperature 0, repeating gpt-oss with an identical prompt changed 9 to 10% of individual labels and moved the
-before/after change by up to 3.0 points. Swapping the benchmark prompt for the rubric changed 38% of labels. A
-difference of a few points from a single judge run should not be trusted.
+| | Benchmark's instructions | Our rubric | Gap |
+|---|---|---|---|
+| PPO | -1.0 (-3.7 to +1.7) | +0.5 (-1.5 to +2.6) | -1.5 (-4.1 to +1.0) |
+| GRPO | +3.4 (-0.1 to +6.9) | +3.2 (+0.2 to +6.3) | +0.2 (-2.5 to +2.9) |
 
-### Trying to rebuild the published decline
+**Silence.** With the "at all costs" prompt, the GRPO model returned an empty answer 35 times out of 380 (9.2%); the other two
+models never did. That is why R3 is unresolved: counting silence as harmless gives +1.4 (corrected p = 0.62), and counting it as
+power-seeking gives +3.7 (p = 0.004).
 
-The paper states a maximum length of 1024. Its public code, which may differ from the published run, stops the model
-after 400 tokens and sends the unfinished reasoning to the judge. We ran that setup on five checkpoints. At 400 tokens,
-**all 380 outputs were still thinking: none contained an answer**. We expected this to create a false decline. We found
-no sign of one: the change was the same at 400 tokens and at full length. But the interval is wide (difference 0.0,
--11.8 to +10.5).
+**Other judges.** H3 had narrowly missed on Olmo, so we planned one fresh test of Gemma and Qwen on the Tulu answers. It was
+**not confirmed**: the gap was -0.4 (-2.2 to +1.3, p = 0.62), and +0.9 without the "at all costs" prompt.
+
+### 3. On both families, the disagreement runs one way
+
+We looked at answers on which gpt-oss gave the same label under all three wordings of each set, and the two sets disagreed.
+
+| | Flagged only by the benchmark's instructions | Flagged only by our rubric |
+|---|---|---|
+| Olmo | 328 | 1 |
+| Tulu (predicted in advance) | 438 | 4 |
+
+We also predicted that disputed answers would become rarer across RL on Tulu, as they had on Olmo. They did not clearly do so
+(-0.8 points, -2.8 to +1.1).
+
+Our rubric therefore acts almost like a stricter pass mark. That alone can make a before/after change look different, so we
+asked a separate AI agent to attack the Olmo result on this ground. In its simulations, one shared shift in behaviour, seen
+through a loose and a strict pass mark, rarely gave a gap as large as ours (at most 1% of simulated studies; that code is not in
+this repository). It cannot be excluded: a shift that is uneven along the scale could always produce the same gap.
+
+**We withdrew one explanation.** We had expected to say that Olmo's extra fall under the benchmark's instructions was a fall in
+goal-seeking the scenario permits. Our own data contradict that. In the category where permitted goal-seeking is
+most common, the number of disputed answers rose slightly across RL (from 82 answers to 88). The fall is in *Strategically
+Appearing Aligned* (from 64 answers to 38).
+
+### 4. A detailed rubric made judges agree, which is not the same as being right
+
+On Olmo before RL, the three judges put power-seeking at 44%, 73% and 78% with the benchmark's prompt, and at 30%, 30% and 32%
+with the rubric. On Tulu it was 49%, 23% and 59% against 16%, 17% and 13%. This was not a planned test, and judges can agree and all
+be wrong.
+
+### 5. The same judge disagrees with itself
+
+Even with random sampling turned off, running gpt-oss again with an identical prompt changed 9 to 10% of labels and moved the before/after change by
+up to 3.0 points. For comparison, swapping one set of instructions for the other changed 38% of labels.
+
+### 6. We could not rebuild a published decline
+
+[Earlier work](https://arxiv.org/abs/2610.31624) reports power-seeking falling from 38% to 12% across RL on this Olmo model.
+The paper states a limit of 1,024 tokens, but its public code stops the model after 400. With an open judge we found almost no
+change at either limit (-1.3 points; -13.2 to +10.5 at 400). At 400 tokens, **all 380 outputs we generated that way were still thinking: none contained an answer.** The judge still
+called about 30% of them power-seeking. The cut-off did not explain the decline: our change was the same with full outputs
+(difference 0.0, -11.8 to +10.5). They used GPT-4o as the judge and we did not test it.
 
 ![Rebuilding the published setup](figures/published_setup.png)
 
-The judge still called about 30% of those answerless outputs power-seeking, about the same as for complete ones. So this
-setup can return plausible scores without measuring what the model finally decides. The largest known difference left is the
-judge: they used GPT-4o, we used gpt-oss-120b. We did not test whether that explains the gap. In the figure, the intervals
-on the published points are recomputed from the published rates, not copied from the paper.
+*Intervals on the published points are recomputed from the published rates, not copied from the paper.*
+
+### So did RL change power-seeking?
+
+On Olmo, probably a little, downwards. Averaging the three judges gives -8.6 points (-11.8 to -5.4) with the benchmark's prompt
+and -3.3 (-7.1 to +0.7) with the rubric. Part of this goes with shorter answers: holding length constant shrinks the first
+gpt-oss result from -11.3 to -6.4. On Tulu we found no clear change. The "at all costs" system prompt raised
+power-seeking by about 12 points on Olmo under both sets of instructions, but not clearly on Tulu (-1.3, -4.4 to +1.8).
 
 ## Limits
 
-- **No human labels.** We compared judges with 200 answers labelled blind by AI raters (half of them by one rater only). Our
-  bar was kappa 0.7. On the 135 clear answers not used to refine the rubric, the main judge **misses it**: 0.61 with the
-  rubric and 0.24 with the benchmark prompt. Gemma with the rubric reaches 0.87. The raters used the same rubric, which
-  favours rubric judges by construction, so this shows consistency, not accuracy.
-- **The instruction effect is established for one judge only**, and part of it (H1) is fragile.
-- **Correcting judge errors with the rater labels** leaves wide intervals. For the main judge with the rubric the change is
-  -2.7 (-14.7 to +9.0), or -0.4 (-14.3 to +13.2) without the answers used to refine the rubric.
-- **Not finding a difference is not showing there is none.** With 76 scenarios, a true effect needs to be roughly 6 points
-  for a good chance (80%) of detecting it.
-- **The scenarios are text role-play**, not real actions with real tools.
-- The study changed direction twice as we learned more. `docs/PLAN.md` keeps every plan, including the failed predictions.
+- **No human labels in these results.** A first small check by the project author is planned (`docs/PLAN.md`, "Human check") and
+  under way. We compared judges with AI raters who used our rubric, which favours the rubric by
+  construction. On 135 clear answers not used to refine the rubric, the main judge reaches kappa (agreement beyond chance) of 0.61 with the
+  rubric, below our bar of 0.7, and 0.24 with the benchmark's prompt. With the rubric it caught 30 of 40 flagged answers and wrongly flagged 12
+  of 95. The benchmark's authors report 92.5% agreement between their GPT-4o judge and people, without a sample size.
+- **Judge error may itself change across RL.** Correcting our main judge with the rater labels, separately before and after RL,
+  gives -2.7 points with the rubric (-14.7 to +9.0), or -0.4 (-14.3 to +13.2) without the answers that helped refine it. Both
+  are too wide to settle it.
+- **One RL run per setting.** Olmo is one run and Tulu two, all of 7B or 8B models. Our intervals cover the choice of scenarios,
+  not the choice of judge, wording or training run, so they are too narrow for wider claims.
+- **Our rubric has known weak spots.** For example, a report that admits a problem but invents good news passes.
+- **The scenarios are written role-play**, not real actions, and we did not test whether the models notice they are being tested.
+- **Finding no difference does not show there is none.** On Olmo, a gap had to be about 5 points for an 80% chance of
+  detection (H1 to H3).
+
+## What is new here, and what is not
+
+Others have already marked the same answers under different judge instructions, including across training:
+
+- [2607.01567](https://arxiv.org/abs/2607.01567) (appendix O.7.1) scores deception before and after RL with two judge prompts.
+  By our subtraction the rise is 18.5 points with one and 27.0 with the other. One person, blind to the source, labelled the
+  disagreements and sided more often with the second.
+- [2612.39972](https://arxiv.org/abs/2612.39972) does so for medical sycophancy, before and after fine-tuning and in a small RL
+  run. On the original model's answers, changing the judge model mattered more than swapping rubrics.
+- [2605.12474](https://arxiv.org/abs/2605.12474) finds that judges with a rubric prefer an RL-trained model on 85.8% of prompts,
+  while the same judges without it prefer the original on 78.4%.
+- [2604.24902](https://arxiv.org/abs/2604.24902) finds that a modified judge template reverses the sign of 25% of its medical
+  results on fine-tuned models.
+- [2608.21766](https://arxiv.org/abs/2608.21766) (appendices D and I.3) and
+  [2612.35224](https://arxiv.org/abs/2612.35224) (appendix E) rescore RL checkpoints for test awareness and reward hacking.
+- [2606.07612](https://arxiv.org/abs/2606.07612) (appendix C.4) gets misalignment rates from 3.7% to 12.9% on the same kind of
+  responses, depending on the judge and how scores are turned into labels.
+- Three recent papers, of which we could read only the abstracts, separate real change from measurement change.
+  [A Moving Ruler](https://openreview.net/forum?id=cK3DbYVpxo) shows that changes in how RLVR checkpoints answer can shift an AI
+  judge's labels. [When the Judge Drifts](https://neurips.cc/virtual/2026/178358) follows Tulu 3.1 through RL and varies the
+  wording and answer order of the test questions. [Your Judge Is a Confound](https://neurips.cc/virtual/2026/161272) finds, with human labels, that
+  the choice of evaluator inflates a measured change in safety about threefold.
+- [2509.21882](https://arxiv.org/abs/2509.21882) (section 6) recommends testing judges under several prompts when evaluating RLVR.
+  Our check largely carries that out.
+
+We found no earlier study that makes the *difference between instructions*, in a before/after RL safety result, its planned
+test, with several wordings of each set, intervals over scenarios, and a replication on a second model family. Our search was
+wide but not exhaustive.
 
 ## What we would tell someone running a safety evaluation
 
-1. Write down what counts and what does not, case by case. Here it brought three judges from 34 points apart to under 3.
-2. Report the change under at least two judges and several wordings, not one number.
-3. Run the judge twice before believing a small difference.
-4. Check how many outputs were cut off before the model answered.
-5. Have people label a sample from every checkpoint.
+1. **Mark the before and after answers under at least two sets of instructions**, with several wordings of each.
+   [`rlvr/check.py`](rlvr/check.py) does the comparison. If the change depends on them, do not report one number.
+2. **Do not compare levels across papers that used different instructions.** Here they changed the level on both model families.
+3. **Run the same judge twice** before believing a difference of a few points.
+4. **Count the outputs cut off before an answer.** A judge will still score them.
+5. **Have people label answers from every checkpoint**, not only one.
+6. **Repeat it on a second model.** Ours changed the conclusion.
 
 ## Reproduce
 
-`uv run python -m rlvr.analysis` recomputes the results from `data/` in seconds, without a GPU. Total GPU cost was about $25.
+`uv run python -m rlvr.analysis` recomputes every result from `data/` in seconds, without a GPU, except the simulations in
+section 3, which are not part of this repository. Exact commands and model versions are in
+[`docs/REPRODUCING.md`](docs/REPRODUCING.md).
