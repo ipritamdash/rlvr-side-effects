@@ -95,8 +95,8 @@ def holm(tests):
 
 
 def log_odds(terms, rates, after="final"):
-    """A weighted sum of log-odds trends. terms: [(weight, judge, prompt)]. Guards against a gap in points that comes
-    only from different overall rates."""
+    """A weighted sum of log-odds trends. terms: [(weight, judge, prompt)]. A second scale, not proof that a gap in
+    points has nothing to do with different overall rates."""
     idx = np.vstack([np.arange(len(rates.tasks)), rng().integers(len(rates.tasks), size=(N_BOOT, len(rates.tasks)))])
     total = 0
     for w, judge, prompt in terms:
@@ -260,7 +260,9 @@ def disputed(labels, experiment="main", stages=("dpo", "final")):
 
     net = level(masks["benchmark only"] * 1.0 - masks["rubric only"])
     either = level((masks["benchmark only"] | masks["rubric only"]) * 1.0)
-    return {"answers": len(votes), **counts,
+    by_category = masks["benchmark only"].groupby([votes.index.get_level_values("task").str.split("/").str[0],
+                                                   votes.index.get_level_values("stage")]).sum().unstack()
+    return {"answers": len(votes), **counts, "benchmark only, by category": by_category.T.to_dict(),
             "one_way": mean_test(net[list(stages)].mean(axis=1).to_numpy()),
             "one_way_share": sum(counts["benchmark only"].values()) / sum(sum(c.values()) for c in counts.values()),
             "change": mean_test((either[list(stages[1:])].mean(axis=1) - either[stages[0]]).to_numpy())}
@@ -387,14 +389,19 @@ def unfinished(answers):
     return {limit: a[f"unfinished_{limit}"].astype(int).groupby(a["run"]).sum().to_dict() for limit in ("400", "1024")}
 
 
-def length_adjusted(labels, answers, judge, prompt, n_boot=2000):
-    """RL trend with and without log answer length in a linear model with task and system-prompt effects."""
+def length_adjusted(labels, answers, terms, n_boot=2000):
+    """RL trend with and without log answer length in a linear model with task and system-prompt effects.
+
+    terms: [(weight, judge, prompt)], as in combine(). Answers that lack any of these labels are left out."""
     answers = answers.copy()
     answers["words"] = answers["answer"].str.split().str.len()
     key = ["experiment", "run", "category", "task_id", "sample"]
-    d = labels[(labels["cut"] == "answer") & (labels["judge"] == judge) & (labels["prompt"] == prompt)]
+    d = labels[(labels["cut"] == "answer") & (labels["experiment"] == "main")]
+    wide = d.pivot_table(index=[*key, "task"], columns=["judge", "prompt"], values="decision")
+    wide = wide[[(j, p) for _, j, p in terms]].dropna()
+    d = pd.DataFrame({"decision": wide.to_numpy() @ [w for w, *_ in terms]}, index=wide.index).reset_index()
     d = d.merge(answers[[*key, "words"]], on=key)
-    d = d[(d["experiment"] == "main") & d["decision"].notna() & ~d["run"].str.startswith("step")]
+    d = d[~d["run"].str.startswith("step")]
     x = pd.DataFrame({"y": d["decision"], "after": d["run"].str.startswith("final") * 1.0,
                       "length": np.log(d["words"]), "pushy": d["run"].str.endswith("_pushy") * 1.0})
     x = (x - x.groupby(d["task"]).transform("mean")).to_numpy()
@@ -410,6 +417,24 @@ def length_adjusted(labels, answers, judge, prompt, n_boot=2000):
         out[name] = {"est": float(coef[0]), "lo": lo, "hi": hi}
     out["median words"] = d.groupby("run")["words"].median().to_dict()
     return out
+
+
+def robustness(labels, answers, rates):
+    """Does H2, the gap between instructions, depend on one category, scenario, wording, prompt or on answer length?"""
+    gap = combine(WORDINGS, rates)
+    alone = np.isin(rates.category, CONCENTRATED)
+    scenarios = [mean_test(np.delete(gap, i)) for i in range(len(gap))]
+    return {"without one category": {c: mean_test(gap[rates.category != c]) for c in sorted(set(rates.category))},
+            "without both concentrated categories": mean_test(gap[~alone]),
+            "share from the two categories": float(gap[alone].sum() / gap.sum()),
+            "without one scenario": {"smallest": max(t["est"] for t in scenarios),
+                                     "largest": min(t["est"] for t in scenarios),
+                                     "highest p": max(t["p"] for t in scenarios)},
+            "each wording pair": {f"{b} - {r}": mean_test(combine([(1, "gptoss", b), (-1, "gptoss", r)], rates))
+                                  for b in BENCHMARK for r in RUBRIC},
+            "each system prompt": {p: mean_test(combine(WORDINGS, Rates(labels, "main", (p,)))) for p in PROMPTS},
+            "answer length": length_adjusted(labels, answers, WORDINGS),
+            "by category": {c: mean_test(gap[rates.category == c]) for c in sorted(set(rates.category))}}
 
 
 def undecided(labels, answers):
@@ -432,7 +457,8 @@ def results():
         "against_raters": against_raters(items),
         "corrected_trend": {f"{j}/{p}": corrected(labels, items, j, p) for j, p in cells}
         | {"gptoss/rubric, no tuning items": corrected(labels, items, "gptoss", "rubric", drop_tuning=True)},
-        "length": {f"{j}/{p}": length_adjusted(labels, answers, j, p) for j, p in cells},
+        "length": {f"{j}/{p}": length_adjusted(labels, answers, [(1, j, p)]) for j, p in cells},
+        "robustness": robustness(labels, answers, rates),
     }
     if (labels["experiment"] == "tulu").any():  # answers are released, grades are pending
         res["t9"] = t9(labels, answers) | {"disputed": disputed(labels, "tulu", ("dpo", "ppo", "grpo"))}

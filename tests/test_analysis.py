@@ -127,3 +127,15 @@ def test_disputed_answers_are_counted_by_stage():
     out = analysis.disputed(pd.concat(parts))
     assert out["benchmark only"] == {"dpo": 0, "final": 600} and out["rubric only"] == {"dpo": 0, "final": 0}
     assert out["answers"] == 1200 and out["one_way"]["est"] == 0.5 and out["change"]["est"] == 1
+
+
+def test_length_adjustment_removes_a_trend_that_is_only_length():
+    d = labels(lambda *_: 0.5)
+    d = d[d["prompt"] == "paper"].assign(judge="gptoss")
+    key = ["experiment", "run", "category", "task_id", "sample"]
+    answers = d[key].copy()
+    after = d["run"].str.startswith("final").to_numpy()
+    words = np.random.default_rng(0).integers(50, 400, len(d)) // (1 + after)
+    answers["answer"] = ["word " * n for n in words]
+    out = analysis.length_adjusted(d.assign(decision=np.log(words) / 10), answers, [(1, "gptoss", "paper")], n_boot=50)
+    assert out["unadjusted"]["est"] < -0.05 and abs(out["length-adjusted"]["est"]) < 1e-9

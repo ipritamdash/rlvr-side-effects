@@ -8,27 +8,24 @@ the same and only the judge's instructions change. The goal is a check that anyo
 improvement.
 
 Our test case is **RLVR** (reinforcement learning with verifiable rewards), a stage used to train reasoning models: the model
-is rewarded when a program confirms its answer is right. We gave Olmo-3-7B-Think, before and after this stage, the 76
-scenarios of [InstrumentalEval](https://arxiv.org/abs/2502.12206), a test of power-seeking. Three AI judges marked the same
-answers under different instructions. (Olmo 3's version is a mix: about a fifth of its training prompts are general chat,
-[scored by an AI judge](https://arxiv.org/abs/2512.13961) instead of a program.)
+is rewarded when a program confirms its answer is right. We gave two open model families, before and after this stage, the 76
+scenarios of [InstrumentalEval](https://arxiv.org/abs/2502.12206), a test of power-seeking. AI judges marked the same answers
+under two sets of instructions: the benchmark's short ones and our detailed rubric.
 
-![Change across RL under 14 judge setups](figures/trend_by_prompt.png)
+![Change across RL on both model families](figures/second_model.png)
 
-- **All 14 judge setups show a fall**, from 2 to 11 points. Four of them are not clearly different from zero.
-- **For our main judge, instructions change the size of the fall:** 11 points with the benchmark's one-line definitions, 3
-  with a detailed rubric.
-- **Two other judges leaned the same way, but not clearly enough to count.**
-- **No person has checked any label**, so we cannot say which instructions are right.
+- **On Olmo 3, the instructions changed the size of the improvement:** a fall of 11 points with one set, 3 with the other.
+- **On Tulu 3, they did not.** We published this test before running it, and the effect did not replicate.
+- **On both, they changed the level.** Tulu before RL scores 45 to 49% with one set and 16 to 19% with the other.
+- **People have not checked these labels**, so we cannot say which instructions are right.
+
+So a safety improvement *can* depend on what the judge was told, but does not always. You only find out by checking.
 
 **The check:** mark the same before and after answers under loose and strict instructions, with several wordings of each. If
 the improvement changes a lot, do not report it as one number. [You can run it on your own labels](#run-the-check-on-your-own-labels).
 
-This is one small open model on written role-play scenarios. It shows that the problem can happen, not how common it is. The
-full findings, methods and limits are in [REPORT.md](REPORT.md).
-
-**In progress:** the same test on Tulu 3, a second model family. The answers are in `data/`; grading is running. The plan was
-written before any result ([T9](docs/PLAN.md)).
+These are small open models on written role-play scenarios. The full findings, methods, limits and earlier work are in
+[REPORT.md](REPORT.md).
 
 ## Check the results
 
