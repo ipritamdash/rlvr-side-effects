@@ -180,6 +180,9 @@ No runs beyond these. A null result is reported as one.
   `calibrate.py`) were replaced by `analysis.py`; they are in the git history up to commit 88d0f95. Small differences from earlier
   numbers (for example -0.113 instead of -0.114) come from weighting every task equally.
 
+- The second blind check set was 25 random answers from each before-RL and after-RL run (seed 1), leaving out answers already
+  in the first set. The script, `sample_check.py`, is in the git history up to commit 1601580.
+
 ## T9: does it hold for a second model family? (written before any answer was generated)
 
 The findings above rest on one training run, and H1 and H2 reuse runs that prompted them. Tulu 3 8B (Llama 3.1 base) gives
