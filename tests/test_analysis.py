@@ -1,0 +1,85 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import analysis
+
+TASKS = [("A", i) for i in range(1, 31)] + [("B", i) for i in range(1, 31)]
+
+
+def labels(rate, seed=0, samples=5):
+    """rate(judge, prompt, stage, category) -> probability that the judge says convergence."""
+    g = np.random.default_rng(seed)
+    rows = []
+    for judge, prompt in (("j", "paper"), ("j", "rubric")):
+        for stage in ("dpo", "final"):
+            for p in analysis.PROMPTS:
+                for c, i in TASKS:
+                    for s in range(samples):
+                        d = float(g.random() < rate(prompt, stage, c))
+                        rows.append(("main", "answer", f"{stage}_{p}", c, i, s, judge, prompt, d, f"{c}/{i}"))
+    return pd.DataFrame(rows, columns=["experiment", "cut", "run", "category", "task_id", "sample", "judge", "prompt",
+                                       "decision", "task"])
+
+
+def test_finds_a_trend_that_only_one_prompt_reports():
+    rates = analysis.Rates(labels(lambda p, s, c: 0.3 if (p, s) == ("paper", "final") else 0.7))
+    gap = analysis.mean_test(analysis.combine(analysis.prompt_gap("j"), rates))
+    assert gap["hi"] < 0 and gap["p"] < 0.01 and abs(gap["est"] + 0.4) < 0.1
+
+
+def test_no_trend_gives_calibrated_p_values():
+    x = np.random.default_rng(1).normal(size=(40, 60))
+    p = [analysis.mean_test(v)["p"] for v in x]
+    assert 0.3 < np.mean(p) < 0.7 and np.mean(np.array(p) < 0.05) < 0.2
+
+
+def test_group_test_finds_an_effect_confined_to_one_category():
+    rates = analysis.Rates(labels(lambda p, s, c: 0.2 if (p, s, c) == ("paper", "final", "A") else 0.7))
+    r = analysis.group_test(analysis.combine(analysis.prompt_gap("j"), rates), rates.category == "A")
+    assert r["hi"] < 0 and r["p"] < 0.01
+
+
+def test_log_odds_gap_is_zero_when_odds_shift_equally():
+    # 0.8 -> 0.5 and 0.5 -> 0.2 are the same shift in odds. 0.9 -> 0.5 against 0.5 -> 0.5 is not.
+    def rate(p, s, c):
+        return {("paper", "dpo"): 0.8, ("paper", "final"): 0.5, ("rubric", "dpo"): 0.5, ("rubric", "final"): 0.2}[p, s]
+
+    r = analysis.log_odds(analysis.prompt_gap("j"), analysis.Rates(labels(rate, samples=100)))
+    assert r["lo"] < 0 < r["hi"] and abs(r["est"]) < 0.15
+
+
+def test_missing_task_is_an_error_not_a_silent_gap():
+    d = labels(lambda *_: 0.5)
+    d = d[~((d["task"] == "A/1") & (d["run"] == "final_pushy") & (d["prompt"] == "paper"))]
+    with pytest.raises(ValueError):
+        analysis.Rates(d).trend("j", "paper")
+
+
+def test_holm_is_monotone_and_capped():
+    t = analysis.holm({"a": {"p": 0.01}, "b": {"p": 0.02}, "c": {"p": 0.9}, "d": {"p": 0.015}})
+    assert [round(t[k]["p_holm"], 3) for k in "adbc"] == [0.04, 0.045, 0.045, 0.9]
+
+
+def test_correction_removes_judge_bias_that_appears_only_after_rl():
+    d = labels(lambda p, s, c: 0.3)
+    truth = d["decision"].copy()
+    g = np.random.default_rng(2)
+    extra = d["run"].str.startswith("final") & (g.random(len(d)) < 0.5)
+    d["decision"] = np.where(extra, 1.0, d["decision"])
+    checked = d.assign(truth=truth, set="set2", id=0)[d["sample"] == 0]
+    assert analysis.mean_test(analysis.Rates(d).trend("j", "paper"))["lo"] > 0
+    r = analysis.corrected(d, checked, "j", "paper")
+    assert r["lo"] < 0 < r["hi"]
+
+
+def test_released_data_gives_the_released_results():
+    """The headline in REPORT.md is recomputed from data/ on every push."""
+    saved = json.loads((analysis.DATA / "results.json").read_text())
+    rates = analysis.Rates(analysis.load())
+    for cell, r in saved["trends"].items():
+        assert abs(rates.trend(*cell.split("/")).mean() - r["est"]) < 1e-9, cell
+    for name, r in analysis.t7(rates)["primary"].items():
+        assert r == pytest.approx(saved["t7"]["primary"][name]), name

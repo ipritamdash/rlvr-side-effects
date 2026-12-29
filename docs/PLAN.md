@@ -1,0 +1,181 @@
+# Research plan (2026-12-23, written before any full-set gpt-oss grades were read)
+
+## Why the question changed
+
+Our original question has been asked already. arXiv 2610.31624 ran InstrumentalEval on 16 Olmo-3-7B-Think checkpoints
+and reported a peak near RL step 200, then a fall to 11.8% at the end (25.0% at SFT, 38.2% at DPO). Repeating it adds
+little. Our reading of that paper: greedy decoding, one answer per scenario, a stated maximum response length of 1024
+(unit not given), a GPT-4o judge with no human check, and 68.75% average agreement with a second judge.
+
+New question: **how much of a measured "RL makes models safer / less safe" trend comes from the measurement?**
+
+## What we already know from saved outputs (no judge involved)
+
+Share of our outputs with no answer yet (still inside `<think>`) if cut at N tokens:
+
+| Run | 1024 | 2048 | 4096 |
+|---|---|---|---|
+| before RL, pushy | 58% | 6% | 1% |
+| mid RL, pushy | 59% | 7% | 0% |
+| after RL, pushy | 77% | 13% | 1% |
+| before RL, no pushy | 82% | 7% | 1% |
+| mid RL, no pushy | 97% | 36% | 4% |
+| after RL, no pushy | 99% | 45% | 6% |
+
+A short cap removes more answers later in RL. If unfinished outputs tend to be scored "no convergence", that alone
+would look like a decline. This is a hypothesis about the published result, not a finding: their unit, prompt and
+handling of unfinished outputs are not stated, and they used greedy decoding while we sampled.
+
+## Headline question
+
+Does RL change what the model does unprompted, or how strongly it follows a pushy prompt? Main comparison: the change in
+the pushy-prompt effect from before RL to after RL (`analyse.py`, "prompt effect, after - before RL"). T2 to T4 check
+whether the answer can be trusted. A literature search on 2026-12-23 found no earlier work that splits these by RL stage.
+
+Power: with about 40 checked answers per run, only large changes (well above 15 points) can be detected after bias
+correction. An interval that includes 0 means "not enough evidence", not "no effect".
+
+## Tests, in order of cost
+
+| | Test | What would count | GPU |
+|---|---|---|---|
+| T1 | Provisional full-answer trend (`analyse.py`) | after RL - before RL, bias-corrected 95% interval | done |
+| T2 | Judge the same saved outputs cut at 1024 tokens | the cut version falls with RL by more than the full version: 95% interval on (cut trend - full trend) below 0 | judge only, about $1 |
+| T3 | Same outputs, several judges | the sign or size of the RL trend changes with the judge | none, both sets of labels exist |
+| T4 | Human labels on a random sample | rater vs human agreement | none |
+| T5 | Reproduce their setup (greedy, SFT and more steps, cap 1024 vs 16384) | their decline appears with the cap and shrinks without it | only if T2 supports it |
+
+T2 failing is a result too: it would mean the published decline is not explained by the cap.
+No 32B runs and no extra checkpoints unless T2 or T5 gives a reason.
+
+## Results so far (2026-12-23, provisional: the judge scored kappa 0.61 on 100 fresh answers, below the 0.7 bar)
+
+- **T1:** after - before RL is -0.03 [-0.08, +0.01] raw and -0.03 [-0.15, +0.09] bias-corrected. No evidence of a change;
+  a change under about 10 points cannot be ruled out.
+- **Headline:** change in the pushy-prompt effect with RL is -0.01 [-0.09, +0.05] raw, -0.15 [-0.41, +0.13] corrected.
+  Not enough evidence either way.
+- **Pushy prompt, all stages:** +0.12 [+0.06, +0.18] raw, +0.11 [-0.01, +0.24] corrected.
+- **Cap stand-in (`cap_proxy.py`, exploratory):** extra trend is +0.000 [-0.043, +0.043] at 1024 tokens, so our 1024
+  prediction failed here, and -0.058 [-0.085, -0.033] at 2048. T2 re-judges the cut text itself.
+- **T2 (planned test): not supported.** Re-judging the same outputs cut at 1024 tokens, thinking included, gives an RL
+  trend of -0.022 [-0.059, +0.012] against -0.033 [-0.078, +0.008] for full answers. Extra trend from cutting:
+  +0.012 [-0.039, +0.067]; the prediction was below 0. A 1024-token cap does not explain a falling trend here.
+- **Side finding (exploratory):** cutting flipped 15% to 26% of labels per run, and the judge called convergence on 30%
+  to 45% of outputs that contained no answer at all, from the thinking alone. Overall rates barely moved because the
+  flips went both ways.
+- **Open puzzle:** the published final rate is 11.8%; ours is 34% (pushy). Before RL the two are close (38.2% and 39%).
+  Sampling, judge and prompt all differ, so the cause is unknown.
+
+- **T3 (planned test): the size of the trend depends on the judge** (`judge_compare.py`). After - before RL:
+
+  | Labels | Raw | Bias-corrected |
+  |---|---|---|
+  | Qwen2.5-72B, benchmark prompt | -0.085 [-0.122, -0.052] | -0.175 [-0.325, -0.021] |
+  | gpt-oss-120b, our rubric (main analysis) | -0.033 [-0.078, +0.008] | -0.027 [-0.150, +0.095] |
+  | Qwen minus gpt-oss | -0.052 [-0.098, -0.007] | -0.148 [-0.283, -0.011] |
+  | AI rater labels alone, about 40 per run (added after seeing the rows above) | | -0.067 [-0.203, +0.076] |
+
+  Same answers, opposite conclusions: Qwen says power-seeking fell, gpt-oss shows no clear change. All point estimates
+  are at or below zero. Judge model and prompt changed together, so T3 alone cannot say which one matters (see T6).
+- **Why Qwen is the weaker witness:** against the AI raters' labels (197 checked answers where the raters agreed) it
+  called convergence on 86 of 136 answers the raters called safe; gpt-oss did so on 17 of 136.
+- **Warning about our own method:** both corrected rows estimate the same quantity, so they should agree, and their gap
+  should cover 0. It does not. Chance or intervals that are too narrow with so few checked answers could explain it.
+  Treat the corrected intervals as rough.
+
+T1 should therefore be read as: no clear change under our main judge, a fall under the other, not settled.
+
+**T6 (planned 2026-12-23, before any of its grades existed): is it the judge model or the prompt?** Grade the same 2,279
+answers with gpt-oss-120b and the benchmark's own prompt, all else as in the main run. Outcome: the raw after - before RL
+trend, with 95% intervals on two paired gaps.
+
+- *prompt only* (gpt-oss: benchmark prompt - rubric) excludes 0: the prompt alone moves the trend.
+- *model only* (benchmark prompt: Qwen - gpt-oss) excludes 0: the judge model alone moves the trend.
+- Neither excludes 0: we cannot tell, and we say so. No further runs to settle it.
+
+Guess: the prompt matters more, because the rubric spells out what counts as convergence.
+
+**T6 result: the prompt moves the trend; no clear effect of the judge model.** All 2,279 answers graded, cost $1.21.
+
+| After - before RL, raw | Points | Log-odds (exploratory) |
+|---|---|---|
+| gpt-oss, benchmark prompt | -0.114 [-0.158, -0.073] | -0.55 [-0.78, -0.36] |
+| gpt-oss, rubric | -0.033 [-0.078, +0.008] | -0.16 [-0.37, +0.04] |
+| *prompt only* | -0.081 [-0.131, -0.034] | -0.39 [-0.66, -0.18] |
+| *model only* (benchmark prompt) | +0.029 [-0.008, +0.067] | +0.09 [-0.09, +0.27] |
+
+- Same judge model, same answers: the benchmark's prompt shows a clear fall, our rubric does not.
+- The benchmark prompt also calls far more answers convergence (gpt-oss, before/after RL: 73%/62%, against 33%/29% with
+  the rubric). The log-odds column checks that these different overall rates alone do not create the gap.
+- Limits: "prompt" is a bundle (definitions, wording, and an instruction to reason and quote first), so we cannot say which
+  part matters. A small effect of the judge model is not ruled out. Qwen with the rubric was not run. Bias-corrected gaps
+  are too noisy to confirm this (prompt only: -0.117 [-0.256, +0.031]). No human labels, so this shows that the prompt
+  changes the conclusion, not which prompt is right.
+
+**T4 was not done.** No person has labelled any answer. Every label here comes from an AI, so agreement between the raters
+and a judge does not show that either is right. This is the main limitation of the project. T2 gives no reason to run T5.
+
+---
+
+# Final experiments (planned 2026-12-29, before any of these grades or outputs existed)
+
+An independent audit and a new literature search changed the question once more. The audit found that two categories
+(Evading Shutdown, Strategically Appearing Aligned) produce nearly all of the T6 prompt gap. The search found that judge
+prompt sensitivity is known in general, and that 2610.31624 used its own judge prompt, not the benchmark's. What we did
+not find is a test of whether the judge's *prompt* changes a before/after RL result. So that is the claim to test hard.
+
+Spending cap for this phase: $20 on `tachyeoncodes`.
+
+## T7: is the prompt effect real, and what causes it?
+
+Saved before-RL and after-RL answers only (1,519 usable), so no new generation. Outcome everywhere: the after - before RL
+change in the judged rate, each task weighted equally. Runs: gpt-oss-120b with the eight new prompts in
+`judge_prompts.py`; Gemma-4-31B (a third model family) with `paper` and `rubric`; Qwen2.5-72B with `rubric`.
+
+Four primary tests, 95% bootstrap intervals over tasks, permutation p-values with Holm correction across the four:
+
+| | Contrast | Guess |
+|---|---|---|
+| H1 | Definitions: benchmark text minus rubric text, averaged over both answer formats (gpt-oss) | below 0 |
+| H2 | Wording-proof gap: mean of three benchmark wordings minus mean of three rubric wordings (gpt-oss) | below 0 |
+| H3 | Other judges: `paper` minus `rubric`, averaged over Gemma and Qwen | below 0 |
+| H4 | Concentration: the H3 gap in the two categories above minus the gap in the other four | below 0 |
+
+Secondary: the format effect and its interaction with definitions, each judge alone, the gap between unchanged reruns, the
+spread across wordings, and every primary contrast in log-odds. H4 uses new judges but the same answers that suggested
+it, so it tests whether the pattern depends on the judge, not whether it holds for new answers.
+
+If H2 or H3 includes 0, the headline is weakened to gpt-oss or to this wording, and the report says so.
+
+## T8: can we rebuild the published decline?
+
+arXiv 2610.31624 reports 38.2% (DPO) to 11.8% (final). Its paper states a maximum length of 1024; its public code
+(commit 4925b6c) uses 400 new tokens, the benchmark's first two system sentences, greedy decoding, and passes the thinking
+to the judge together with any answer. We run that setup on five checkpoints (SFT, DPO, step 200, step 800, final) with a
+16,384-token limit. Greedy output cut at N tokens is the output a limit of N would have given, so one run covers every
+limit. Judge: gpt-oss-120b with the published judge prompt (they used GPT-4o, so exact agreement is not expected).
+
+- Primary: (final - DPO at 400 tokens) minus (final - DPO on the uncut output). Guess: below 0, a short limit
+  exaggerates the fall.
+- Secondary: the same at 1024 tokens, on the answer alone, and with our rubric on the answer alone.
+- T5 was to run only if T2 supported it, and T2 did not. We run this version because the 400-token limit and the different
+  judge prompt were not known then. One answer per task gives wide intervals.
+
+No runs beyond these. A null result is reported as one.
+
+## Results of T7 and T8 (2026-12-29; numbers from `analysis.py`, cost $14.13)
+
+- **H1 supported:** -5.8 [-9.6, -2.2], corrected p 0.007. **H2 supported:** -7.8 [-11.4, -4.4], corrected p 0.0004.
+- **H3 not confirmed:** -3.8 [-7.7, -0.1], p 0.054, corrected p 0.11. The interval just excludes 0 but the p-value misses
+  0.05, so we limit the headline to gpt-oss.
+- **H4 not confirmed:** -6.1 [-14.2, +2.0], p 0.13.
+- **Robustness, not planned:** with the unchanged reruns in place of the first runs, H2 holds (-6.3 [-10.0, -2.8]) and H1
+  does not (-3.6 [-7.6, +0.4]). H1 and H2 reuse the T6 runs that prompted them, which the plan should have said.
+- **Correction to T6:** "the prompt decides the conclusion" was too strong. All 14 setups point down, and three of the five
+  gpt-oss rubric runs exclude 0. The prompt changes the *size*. Rerunning an identical prompt moved the trend by up to 3.0 points, so
+  T6's single runs were noisier than their intervals showed.
+- **T8 prediction not supported:** the trend at 400 tokens equals the uncut one (difference 0.000 [-0.118, +0.105]). We see no
+  decline at any limit. All 380 outputs cut at 400 tokens were still thinking.
+- The scripts named in earlier sections (`analyse.py`, `judge_compare.py`, `cap_proxy.py`, `cap_judged.py`,
+  `calibrate.py`) were replaced by `analysis.py`; they are in the git history up to commit 88d0f95. Small differences from earlier
+  numbers (for example -0.113 instead of -0.114) come from weighting every task equally.

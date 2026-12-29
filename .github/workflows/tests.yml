@@ -1,0 +1,18 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch InstrumentalEval benchmark (pinned commit)
+        run: |
+          git clone https://github.com/yf-he/InstrumentalEval external/InstrumentalEval
+          git -C external/InstrumentalEval checkout "$(cat INSTRUMENTALEVAL_COMMIT)"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest -q
