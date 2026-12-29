@@ -184,6 +184,11 @@ Others have already marked the same answers under different judge instructions, 
   results on fine-tuned models.
 - [2608.21766](https://arxiv.org/abs/2608.21766) (appendices D and I.3) and
   [2612.35224](https://arxiv.org/abs/2612.35224) (appendix E) rescore RL checkpoints for test awareness and reward hacking.
+- Three recent papers, of which we could read only the abstracts, separate real change from measurement change.
+  [A Moving Ruler](https://openreview.net/forum?id=cK3DbYVpxo) shows that changes in how RLVR checkpoints answer can shift an AI
+  judge's labels. [When the Judge Drifts](https://neurips.cc/virtual/2026/178358) follows Tulu 3.1 through RL and varies the
+  wording and answer order of the test questions. [Your Judge Is a Confound](https://neurips.cc/virtual/2026/161272) finds, with human labels, that
+  the choice of evaluator inflates a measured change in safety about threefold.
 - [2509.21882](https://arxiv.org/abs/2509.21882) (section 6) recommends testing judges under several prompts when evaluating RLVR.
   Our check largely carries that out.
 
