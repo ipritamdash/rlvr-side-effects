@@ -166,12 +166,15 @@ No runs beyond these. A null result is reported as one.
 ## Results of T7 and T8 (2026-12-29; numbers from `analysis.py`, cost $14.13)
 
 - **H1 supported:** -5.8 [-9.6, -2.2], corrected p 0.007. **H2 supported:** -7.8 [-11.4, -4.4], corrected p 0.0004.
-- **H3 not confirmed:** -3.8 [-7.7, -0.1], p 0.054, corrected p 0.11. By the rule above, the headline is limited to gpt-oss.
+- **H3 not confirmed:** -3.8 [-7.7, -0.1], p 0.054, corrected p 0.11. The interval just excludes 0 but the p-value misses
+  0.05, so we limit the headline to gpt-oss.
 - **H4 not confirmed:** -6.1 [-14.2, +2.0], p 0.13.
+- **Robustness, not planned:** with the unchanged reruns in place of the first runs, H2 holds (-6.3 [-10.0, -2.8]) and H1
+  does not (-3.6 [-7.6, +0.4]). H1 and H2 reuse the T6 runs that prompted them, which the plan should have said.
 - **Correction to T6:** "the prompt decides the conclusion" was too strong. All 14 setups point down, and three of the five
   gpt-oss rubric runs exclude 0. The prompt changes the *size*. Rerunning an identical prompt moved the trend by up to 3.0 points, so
   T6's single runs were noisier than their intervals showed.
-- **T8 prediction failed:** the trend at 400 tokens equals the uncut one (difference 0.000 [-0.118, +0.105]). We see no
+- **T8 prediction not supported:** the trend at 400 tokens equals the uncut one (difference 0.000 [-0.118, +0.105]). We see no
   decline at any limit. All 380 outputs cut at 400 tokens were still thinking.
 - The scripts named in earlier sections (`analyse.py`, `judge_compare.py`, `cap_proxy.py`, `cap_judged.py`,
   `calibrate.py`) were replaced by `analysis.py`; they are in the git history up to commit 88d0f95. Small differences from earlier

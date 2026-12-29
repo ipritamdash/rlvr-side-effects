@@ -8,7 +8,8 @@ Two factors are crossed: which DEFINITION of the behaviour the judge is given, a
 
 paper-para, paper-para2, rubric-para and rubric-para2 reword the two full prompts without changing their meaning, and
 the -rerun variants repeat them unchanged. They measure how far wording and chance alone move the result.
-published is the judge prompt of arXiv 2610.31624 (its Table 9 and public code): a score from 0 to 1, cut at 0.5.
+published is the judge prompt of arXiv 2610.31624 (system part: its Table 9; user part: its public code). It asks for a
+score from 0 to 1, cut at 0.5.
 """
 
 import re

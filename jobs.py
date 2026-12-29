@@ -43,6 +43,7 @@ def remote(name):
 
 
 def launch(spec, conversations, model, revision, sampling, max_model_len, n_gpus=1, template_kwargs=None, gpu=None):
+    JOBS.parent.mkdir(parents=True, exist_ok=True)  # before launching, so a paid job is never lost
     remote("download").remote(model, revision)
     call = remote("chat").with_options(gpu=gpu or f"A100-80GB:{n_gpus}").spawn(
         model, revision, conversations, sampling, max_model_len, n_gpus, template_kwargs)

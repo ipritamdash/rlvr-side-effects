@@ -6,12 +6,13 @@ depend on how the AI judge is instructed? **Read [REPORT.md](REPORT.md) for the 
 ![Change across RL under 14 judge setups](figures/trend_by_prompt.png)
 
 **In short:** all 14 judge setups show power-seeking falling after RL, by 2 to 11 points on the same answers. For our main
-judge, the definition in its instructions drives the size. That was not confirmed for two other judges. **No person has
+judge, the instructions change the size: 11 points with the benchmark's short definitions, 3 with a detailed rubric. That was
+not confirmed for two other judges. **No person has
 checked any label**, so we cannot say which instructions are right.
 
 A project for BlueDot Impact's Technical AI Safety Project course, built with substantial help from Claude.
 
-## Recompute every number (no GPU, seconds)
+## Recompute the results (no GPU, seconds)
 
 ```bash
 uv sync
@@ -31,7 +32,19 @@ uv run python jobs.py generate --out results/pilot/dpo_pushy.jsonl --model allen
     --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
 uv run python jobs.py grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
 uv run python jobs.py collect        # repeat until nothing is still running
-uv run python export_data.py         # results/ -> data/
+```
+
+Repeat for the runs `dpo`, `step0700` and `final`, each with `--system pushy` (`_pushy`) and `--system none` (`_no-pushy`).
+The other judges are `gemma` and `qwen`; the prompt variants are listed in `judge_prompts.py`. For the token-limit test:
+
+```bash
+uv run python jobs.py generate --out results/published/final.jsonl --model allenai/Olmo-3-7B-Think \
+    --revision d97e442d7cc678210054dbcc9b440894d62c89a4 --system agent --samples 1 --temperature 0
+uv run --with transformers python cut.py     # after collecting sft, dpo, step0200, step0800 and final
+uv run python jobs.py grade --judge gptoss --prompts published \
+    --answers "results/published/*.jsonl,results/published/*/*.jsonl"
+uv run python jobs.py grade --judge gptoss --prompts rubric --answers "results/published/*.jsonl"
+uv run python export_data.py                 # results/ -> data/, once every run above is collected
 ```
 
 Jobs keep running if your machine sleeps. `collect` refuses to save grades if the prompts or answers changed after launch.
@@ -59,7 +72,7 @@ unreadable judge replies counted as "safe", empty answers silently dropped, and 
 |---|---|
 | `REPORT.md` | findings, methods, limits |
 | `data/` | answers (without private reasoning), every judge decision, AI rater labels, results, checksums |
-| `analysis.py`, `figures.py` | every number and figure |
+| `analysis.py`, `figures.py` | results and figures |
 | `ieval.py` | loading scenarios, splitting reasoning from answer, reading decisions |
 | `judge_prompts.py`, `prompts/` | the rubric and all judge prompt variants |
 | `jobs.py`, `modal_app.py` | launching, collecting and running GPU jobs |

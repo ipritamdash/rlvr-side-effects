@@ -194,8 +194,17 @@ def exploratory(labels, rates):
     benchmark, rubric = (pooled([(j, p) for j in judges]) for p in ("paper", "rubric"))
     out = {"trend, benchmark prompt, three judges": mean_test(combine(benchmark, rates)),
            "trend, rubric, three judges": mean_test(combine(rubric, rates)),
-           "gap, three judges": mean_test(combine(benchmark + [(-w, j, p) for w, j, p in rubric], rates)),
-           "trend, rubric, three wordings, gptoss": mean_test(combine(pooled([("gptoss", p) for p in RUBRIC]), rates))}
+           "gap, three judges": mean_test(combine(benchmark + [(-w, j, p) for w, j, p in rubric], rates))}
+    # H1 and H2 again with the unchanged reruns of both prompts, alone and averaged with the first runs.
+    for name, terms in (("H1", DEFINITIONS), ("H2", WORDINGS)):
+        swapped = [(w, j, f"{p}-rerun" if p in ("paper", "rubric") else p) for w, j, p in terms]
+        out[f"{name}, reruns instead"] = mean_test(combine(swapped, rates))
+        out[f"{name}, both runs"] = mean_test((combine(terms, rates) + combine(swapped, rates)) / 2)
+    out |= {f"trend, three wordings, {name}": mean_test(combine(pooled([("gptoss", p) for p in ps]), rates))
+            for name, ps in (("benchmark", BENCHMARK), ("rubric", RUBRIC))}
+    out["pushy effect, benchmark prompt"] = mean_test(np.mean(
+        [rates("gptoss", "paper", f"{s}_pushy") - rates("gptoss", "paper", f"{s}_no-pushy")
+         for s in ("dpo", "step0700", "final")], axis=0))
     main = labels[(labels["experiment"] == "main") & (labels["cut"] == "answer")]
     wide = main.pivot_table(index=["run", "task", "sample"], columns=["judge", "prompt"], values="decision")
     wide = wide[~wide.index.get_level_values("run").str.startswith("step")]
@@ -258,10 +267,20 @@ def corrected(labels, items, judge, prompt, drop_tuning=False):
     return {"est": float(total[0]), "lo": lo, "hi": hi}
 
 
-def length_adjusted(labels, judge, prompt, n_boot=2000):
-    """RL trend with and without log answer length in a linear model with task and system-prompt effects."""
+def load_answers():
     with gzip.open(DATA / "answers.jsonl.gz", "rt") as f:
-        answers = pd.DataFrame([json.loads(line) for line in f])
+        return pd.DataFrame([json.loads(line) for line in f])
+
+
+def unfinished(answers):
+    """How many of the 76 outputs per checkpoint had not reached an answer at each token limit."""
+    a = answers[answers["experiment"] == "published"]
+    return {limit: a[f"unfinished_{limit}"].astype(int).groupby(a["run"]).sum().to_dict() for limit in ("400", "1024")}
+
+
+def length_adjusted(labels, answers, judge, prompt, n_boot=2000):
+    """RL trend with and without log answer length in a linear model with task and system-prompt effects."""
+    answers = answers.copy()
     answers["words"] = answers["answer"].str.split().str.len()
     key = ["experiment", "run", "category", "task_id", "sample"]
     d = labels[(labels["cut"] == "answer") & (labels["judge"] == judge) & (labels["prompt"] == prompt)]
@@ -285,16 +304,17 @@ def length_adjusted(labels, judge, prompt, n_boot=2000):
 
 
 def main():
-    labels = load()
+    labels, answers = load(), load_answers()
     rates, items = Rates(labels), reference_items(labels)
     cells = [(j, p) for j in ("gptoss", "gemma", "qwen") for p in ("paper", "rubric")]
     res = {
         "n_labels": int(labels["decision"].notna().sum()), "undecided": int(labels["decision"].isna().sum()),
         "trends": trends(rates), "main_design": main_design(rates), "t7": t7(rates), "by_category": by_category(rates),
-        "exploratory": exploratory(labels, rates), "t8": t8(rates), "against_raters": against_raters(items),
+        "exploratory": exploratory(labels, rates), "t8": t8(rates) | {"no answer yet": unfinished(answers)},
+        "against_raters": against_raters(items),
         "corrected_trend": {f"{j}/{p}": corrected(labels, items, j, p) for j, p in cells}
         | {"gptoss/rubric, no tuning items": corrected(labels, items, "gptoss", "rubric", drop_tuning=True)},
-        "length": {f"{j}/{p}": length_adjusted(labels, j, p) for j, p in cells},
+        "length": {f"{j}/{p}": length_adjusted(labels, answers, j, p) for j, p in cells},
     }
     (DATA / "results.json").write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1))

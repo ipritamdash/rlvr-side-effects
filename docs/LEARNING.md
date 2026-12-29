@@ -372,8 +372,8 @@ anyone?
 
 | Doubt | Test | Result |
 |---|---|---|
-| Is it just the exact wording? | Reword both sets of instructions twice | Finding holds |
-| Which part matters? | Swap only the definition, then only the answer format | The definition |
+| Is it just the exact wording? | Reword both sets of instructions twice | Finding holds, for our main marker |
+| Which part matters? | Swap the definition, then the answer format | Probably the definition, but this got weaker when we reran it |
 | Is it luck? | Run the same marker twice | The result can move 3 points by itself |
 | Do other markers do it too? | Try Gemma and Qwen | Same direction, but not strong enough to claim |
 

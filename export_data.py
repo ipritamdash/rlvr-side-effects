@@ -59,13 +59,20 @@ def export_answers():
     for experiment, folder in (("main", RESULTS / "pilot"), ("published", RESULTS / "published")):
         runs = MAIN if experiment == "main" else sorted(p.stem for p in folder.glob("*.jsonl") if "." not in p.stem)
         for run in runs:
-            for r in read(folder / f"{run}.jsonl"):
-                lines.append(json.dumps({"experiment": experiment, "run": run, **{k: r[k] for k in KEY},
-                                         "status": r["status"], "n_tokens": r["n_tokens"], "answer": r["answer"]}))
+            rows = [{"experiment": experiment, "run": run, **{k: r[k] for k in KEY}, "status": r["status"],
+                     "n_tokens": r["n_tokens"], "answer": r["answer"]} for r in read(folder / f"{run}.jsonl")]
+            if experiment == "published":  # had the model reached an answer when stopped at this many tokens?
+                for limit in ("400", "1024"):
+                    for row, r in zip(rows, read(folder / f"cap{limit}" / f"{run}.jsonl"), strict=True):
+                        row[f"unfinished_{limit}"] = "</think>" not in r["answer"]
+            lines += map(json.dumps, rows)
     write_gz("answers.jsonl.gz", "\n".join(lines) + "\n")
 
 
 def export_reference():
+    if not (RESULTS / "pilot/handcheck").exists():
+        print("no new rater labels: data/reference.csv kept, but it describes the released answers only")
+        return
     rows = []
     for name, files in (("set1", ("rater_a.json", "rater_b.json")), ("set2", ("labels_0-4.json", "labels_5-9.json"))):
         folder = RESULTS / "pilot" / ("handcheck" if name == "set1" else "handcheck2")
