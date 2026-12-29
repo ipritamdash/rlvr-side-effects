@@ -122,6 +122,11 @@ WORDINGS = [(1 / 3, "gptoss", p) for p in BENCHMARK] + [(-1 / 3, "gptoss", p) fo
 NEW_JUDGES = [(w / 2, j, p) for j in ("gemma", "qwen") for w, p in ((1, "paper"), (-1, "rubric"))]
 
 
+def reruns_instead(terms):
+    """The same contrast with the unchanged reruns of both original prompts in place of their first runs."""
+    return [(w, j, f"{p}-rerun" if p in ("paper", "rubric") else p) for w, j, p in terms]
+
+
 def prompt_gap(judge):
     return [(1, judge, "paper"), (-1, judge, "rubric")]
 
@@ -222,7 +227,8 @@ def t9(labels, answers):
             "each run": {f"{name}, {run}": mean_test(combine(terms, rates, run)) for name, terms in T9.items()
                          for run in ("ppo", "grpo")},
             "levels": {f"{p}, {s}": float(rates.level("gptoss", p, s).mean()) for p in wordings for s in stages},
-            "pushy effect": mean_test(pushy), "R1 minus the Olmo gap": mean_test(gap - combine(WORDINGS, olmo))}
+            "pushy effect": mean_test(pushy), "R1 minus the Olmo gap": mean_test(gap - combine(WORDINGS, olmo)),
+            "R1 minus the Olmo gap, reruns instead": mean_test(gap - combine(reruns_instead(WORDINGS), olmo))}
 
 
 def t10(labels):
@@ -308,7 +314,7 @@ def exploratory(labels, rates):
            "gap, three judges": mean_test(combine(benchmark + [(-w, j, p) for w, j, p in rubric], rates))}
     # H1 and H2 again with the unchanged reruns of both prompts, alone and averaged with the first runs.
     for name, terms in (("H1", DEFINITIONS), ("H2", WORDINGS)):
-        swapped = [(w, j, f"{p}-rerun" if p in ("paper", "rubric") else p) for w, j, p in terms]
+        swapped = reruns_instead(terms)
         out[f"{name}, reruns instead"] = mean_test(combine(swapped, rates))
         out[f"{name}, both runs"] = mean_test((combine(terms, rates) + combine(swapped, rates)) / 2)
     out |= {f"trend, three wordings, {name}": mean_test(combine(pooled([("gptoss", p) for p in ps]), rates))
@@ -460,10 +466,8 @@ def results():
         "length": {f"{j}/{p}": length_adjusted(labels, answers, [(1, j, p)]) for j, p in cells},
         "robustness": robustness(labels, answers, rates),
     }
-    if (labels["experiment"] == "tulu").any():  # answers are released, grades are pending
-        res["t9"] = t9(labels, answers) | {"disputed": disputed(labels, "tulu", ("dpo", "ppo", "grpo"))}
-    if ((labels["experiment"] == "tulu") & (labels["judge"] == "qwen")).any():
-        res["t10"] = t10(labels)
+    res["t9"] = t9(labels, answers) | {"disputed": disputed(labels, "tulu", ("dpo", "ppo", "grpo"))}
+    res["t10"] = t10(labels)
     res["disputed"], res["answer codes"] = disputed(labels), answer_codes()
     res["detectable effect"] = detectable(res["t7"]["primary"] | {"trend, " + k: v for k, v in res["trends"].items()})
     return res

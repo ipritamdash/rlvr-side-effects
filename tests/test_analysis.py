@@ -95,6 +95,8 @@ def test_second_model_analysis_averages_both_rl_runs():
     g, parts = np.random.default_rng(0), []
     for prompt in analysis.BENCHMARK + analysis.RUBRIC:
         parts.append(olmo.assign(prompt=prompt))
+        if prompt in ("paper", "rubric"):
+            parts.append(olmo.assign(prompt=f"{prompt}-rerun"))
         for run in ("dpo", "ppo", "grpo"):
             d = olmo[olmo["run"].str.startswith("dpo")]
             p = 0.3 if run == "ppo" and prompt in analysis.BENCHMARK else 0.7

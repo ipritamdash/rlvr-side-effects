@@ -112,8 +112,7 @@ def main():
     res = json.loads(Path("data/results.json").read_text())
     trend_by_prompt(res)
     published_setup(res)
-    if "t9" in res:
-        second_model(res)
+    second_model(res)
 
 
 if __name__ == "__main__":

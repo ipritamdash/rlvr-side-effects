@@ -348,6 +348,18 @@ All 13,470 usable decisions were made except one. Change in points, averaged ove
 in one direction. That turned into a different before/after change on Olmo, where disputed answers became rarer, and not on
 Tulu, where they did not. This comparison of the two families was made after seeing the results.
 
+## T10 results (2026-12-30): not confirmed
+
+| | Estimate (95% interval) | p |
+|---|---|---|
+| **Primary: gap, Gemma and Qwen on Tulu** | -0.4 (-2.2 to +1.3) | 0.62 |
+| Without the pushy prompt | +0.9 (-1.0 to +2.9) | 0.40 |
+| Gemma alone | -0.2 (-2.6 to +2.1) | 0.87 |
+| Qwen alone | -0.7 (-3.4 to +2.1) | 0.65 |
+| Average with Olmo (reuses H3, so it cannot confirm it) | -2.1 (-4.3 to +0.0) | 0.052 |
+
+Both parts of the rule fail. No further judges will be added.
+
 ## Withdrawn: "the extra fall is less permitted goal-seeking" (2026-12-30)
 
 After the matched comparison we expected to say that part of the apparent improvement on Olmo is a fall in goal-directed

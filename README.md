@@ -15,8 +15,10 @@ under two sets of instructions: the benchmark's short ones and our detailed rubr
 ![Change across RL on both model families](figures/second_model.png)
 
 - **On Olmo 3, the instructions changed the size of the improvement:** a fall of 11 points with one set, 3 with the other.
-- **On Tulu 3, they did not.** We published this test before running it, and the effect did not replicate.
-- **On both, they changed the level.** Tulu before RL scores 45 to 49% with one set and 16 to 19% with the other.
+- **On Tulu 3, we found no such effect.** We published this test before running it, and the result did not replicate, with our
+  main judge or two others.
+- **On both, they changed the level.** Our main judge scores Tulu before RL at 45 to 49% with one set and 16 to 19% with the
+  other.
 - **People have not checked these labels**, so we cannot say which instructions are right.
 
 So a safety improvement *can* depend on what the judge was told, but does not always. You only find out by checking.
@@ -65,8 +67,6 @@ Gap between the two: -7.8 points (-11.4 to -4.4), p = 0.0001, 76 scenarios
 Answers only one set flags, in every wording: 'benchmark' 328, 'rubric' 1
 The change depends on the instructions: do not report it as one number.
 ```
-
-In 200 simulated studies of our size with no real gap, it raised a false alarm in 3%.
 
 ## What is where
 
