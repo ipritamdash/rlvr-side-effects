@@ -1,6 +1,7 @@
 # Running the experiments again
 
-You need a [Modal](https://modal.com) account that can use A100 80 GB GPUs. All runs together cost about $30. To check the
+You need a [Modal](https://modal.com) account that can use A100 80 GB GPUs; with several, choose one with `MODAL_PROFILE`. The
+whole project cost about $30 to $45 in GPU time, including runs that failed. To check the
 results without a GPU, use the two commands in the [README](../README.md) instead.
 
 ```bash
@@ -11,12 +12,22 @@ uv run modal deploy rlvr/modal_app.py
 
 uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
     --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
+uv run python -m rlvr.jobs collect        # repeat until the answers are saved: grading only sees saved answers
 uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
-uv run python -m rlvr.jobs collect        # repeat until nothing is still running
+uv run python -m rlvr.jobs collect        # repeat until the grades are saved
 ```
 
-Repeat for the runs `dpo`, `step0700` and `final`, each with `--system pushy` (`_pushy`) and `--system none` (`_no-pushy`).
-The other judges are `gemma` and `qwen`; the prompt variants are listed in `rlvr/judge_prompts.py`. For the token-limit test:
+Generate the runs `dpo`, `step0700` and `final`, each with `--system pushy` (`_pushy`) and `--system none` (`_no-pushy`). The
+main experiment lives in `results/pilot`. The released labels cover:
+
+| Judge | `dpo` and `final` | `step0700` |
+|---|---|---|
+| `gptoss` | all ten prompts (`paper*` and `rubric*`) | `paper`, `rubric` |
+| `gemma` | `paper`, `rubric` | none |
+| `qwen` | `paper`, `rubric` | `paper` |
+
+`paper` is the benchmark's own prompt. `published` is the setup of the study we tried to rebuild. All prompts are in
+`rlvr/judge_prompts.py`. For the token-limit test, run `collect` between the steps as above:
 
 ```bash
 uv run python -m rlvr.jobs generate --out results/published/final.jsonl --model allenai/Olmo-3-7B-Think \
@@ -27,7 +38,7 @@ uv run python -m rlvr.jobs grade --judge gptoss --prompts published \
 uv run python -m rlvr.jobs grade --judge gptoss --prompts rubric --answers "results/published/*.jsonl"
 ```
 
-For the second model family (runs `dpo`, `ppo` and `grpo`, each `_pushy` and `_no-pushy`):
+For the second model family (runs `dpo`, `ppo` and `grpo`, each `_pushy` and `_no-pushy`), again with `collect` in between:
 
 ```bash
 uv run python -m rlvr.jobs generate --out results/tulu/ppo_pushy.jsonl --model allenai/Llama-3.1-Tulu-3-8B \
@@ -37,8 +48,9 @@ uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers
 ```
 
 `uv run python -m rlvr.export_data` turns `results/` into `data/`. It refuses to replace the released files with fewer rows, so
-move `data/` away first: the commands above do not recreate the early token-limit labels (T2 in `PLAN.md`) or the AI rater
-labels.
+move `data/` away first. The commands above do not recreate the early token-limit labels (T2 in `PLAN.md`), the AI rater labels
+(`reference.csv`) or the reasons in `answer_codes.csv`. Those describe the released answers, so `rlvr.analysis` cannot run on
+new answers without new ones.
 
 Jobs keep running if your machine sleeps. `collect` refuses to save grades if the prompts or answers changed after launch.
 Judges are not fully repeatable even at temperature 0 (see the report), so expect small differences.

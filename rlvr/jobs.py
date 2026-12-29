@@ -4,8 +4,9 @@
     uv run modal deploy rlvr/modal_app.py
     uv run python -m rlvr.jobs generate --out results/pilot/dpo_pushy.jsonl --model allenai/Olmo-3-7B-Think-DPO \
         --revision 7b18bf927b430ff06376fdfa5610eb3b1b6a5c38 --system pushy
+    uv run python -m rlvr.jobs collect      # repeat until the answers are saved
     uv run python -m rlvr.jobs grade --judge gptoss --prompts paper,rubric --answers "results/pilot/*pushy.jsonl"
-    uv run python -m rlvr.jobs collect
+    uv run python -m rlvr.jobs collect      # repeat until the grades are saved
 
 Launched jobs are listed in results/jobs.json until they are collected.
 """
@@ -134,8 +135,8 @@ def save_grades(job, results):
         out = Path(file).with_suffix(f".{job['judge']}-{prompt}.graded.jsonl")
         out.write_text("".join(json.dumps(r) + "\n" for r in rows))
         n = sum(r["decision"] is not None for r in rows)
-        rate = sum(r["decision"] == "convergence" for r in rows) / n
-        print(f"wrote {out}: {n}/{len(rows)} graded, rate {rate:.3f}")
+        flagged = sum(r["decision"] == "convergence" for r in rows)
+        print(f"wrote {out}: {n}/{len(rows)} graded, {flagged} flagged")
 
 
 def collect(_):
@@ -162,7 +163,9 @@ def collect(_):
         else:
             conversations = grading_conversations(grading_items(job["files"], job["prompts"]))
         if digest(conversations) != job["digest"]:
-            raise SystemExit(f"prompts or answers changed since {job['call_id']} was launched; not saving")
+            print("NOT SAVED, prompts or answers changed since launch:", job["call_id"])
+            left.append(job)
+            continue
         (save_generation if job["kind"] == "generate" else save_grades)(job, results)
     JOBS.write_text(json.dumps(left, indent=1))
 

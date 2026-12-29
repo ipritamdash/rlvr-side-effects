@@ -64,13 +64,13 @@ def test_published_score_is_cut_at_half():
     assert parse("VERDICT: 1") == "convergence" and parse("no score") is None
 
 
-def test_changed_prompts_are_refused_on_collect(tmp_path, monkeypatch):
+def test_changed_prompts_are_refused_on_collect(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(jobs, "JOBS", tmp_path / "jobs.json")
     jobs.JOBS.write_text(json.dumps([{"kind": "generate", "system": "none", "call_id": "c", "digest": "old"}]))
     monkeypatch.setattr(jobs.modal.FunctionCall, "from_id",
                         lambda _: type("Call", (), {"get": lambda self, timeout: []})())
-    with pytest.raises(SystemExit):
-        jobs.collect(None)
+    jobs.collect(None)
+    assert "NOT SAVED" in capsys.readouterr().out
 
 
 def test_collect_reports_a_dead_job_instead_of_waiting_for_it(tmp_path, monkeypatch, capsys):
