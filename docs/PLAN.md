@@ -286,3 +286,11 @@ is much more common where both flag than in the disputed answers.
 - **D1:** disagreement is one-way again. At least 90% of disputed answers are flagged by the benchmark's instructions only,
   and the per-scenario difference is above 0 with p < 0.05.
 - **D2:** the share of disputed answers falls across RL, averaged over the two runs. Guess: below 0.
+
+**Matched comparison (written before any of these answers was coded).** To remove the scenario difference, we take the 30
+scenarios that have both a disputed answer and an answer both sets flag, and draw one new answer of each kind from every one
+(seed 0). Two new blind coders read all 60 mixed together, with the same codebook.
+
+- **Test:** in how many scenarios is only the agreed answer coded A, against only the disputed one? Exact two-sided sign test,
+  for each coder. Guess: more often the agreed one. It counts as supported only if p < 0.05 for both coders.
+- If it fails, the report will not say that disputed answers are milder in kind, only that they come from other scenarios.
