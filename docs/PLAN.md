@@ -323,6 +323,14 @@ rules (A), bad report only (C), did not break the rules (B, D or E), not sure.
 - We also report plain agreement with each AI coder. The result is reported either way.
 - One person who knows the project's idea is weak evidence. A second person who does not would be better.
 
+**Result (2026-12-31): not confirmed, though it leans the expected way.** The person marked "broke the rules" for 5 of the 15 agreed
+answers and 2 of the 15 disputed ones. Only the agreed answer broke them in 3 scenarios, only the disputed one in none
+(p = 0.25). Counting the one "not sure" as A gives 4 to 0 (p = 0.125).
+
+- On these same 15 pairs each AI coder also gives 4 to 0 (p = 0.125), so the small sample could not have confirmed their result.
+- On code A the person agrees with each AI coder on 27 of 30 answers (the AI coders agree with each other on 26). With "bad
+  report only" kept separate, it is 24 and 20 of 30.
+
 ## T9 results (2026-12-30): the instruction effect did not replicate on Tulu
 
 All 13,470 usable decisions were made except one. Change in points, averaged over the two RL runs:

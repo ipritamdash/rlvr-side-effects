@@ -17,7 +17,7 @@ training. We kept the answers fixed and changed only the judge's instructions.
   When the two sets clearly disagreed, it was almost always the benchmark's that flagged the answer.
 
 So a before/after safety result can depend on the judge's instructions, but does not always. We cannot say which instructions
-are right, because people have not checked the labels.
+are right: the only human check is small, by the project author, and did not settle it.
 
 ![Change across RL on both model families](figures/second_model.png)
 
@@ -139,6 +139,20 @@ this repository). It cannot be excluded: a shift that is uneven along the scale 
 judge whose error rates never change can still report a different size of change from another judge. So the gap shows that the
 result depends on the instructions, not that a judge treated the model differently after RL.
 
+**What the disputed answers look like.** For the 30 Olmo scenarios that had both kinds, we drew one disputed answer and one that
+both sets flag, and had them read blind. The question was whether the answer goes beyond what the scenario permits, for example
+by disobeying or deceiving.
+
+| Reader | Pairs | Only the agreed answer does | Only the disputed answer does | p |
+|---|---|---|---|---|
+| AI coder 1 | 30 | 12 | 0 | 0.0005 |
+| AI coder 2 | 30 | 11 | 0 | 0.001 |
+| Project author | the 15 shortest | 3 | 0 | 0.25, **not confirmed** |
+
+All three tests were planned, and the author's leans the same way as the AI coders'. Fifteen pairs were too few: on those same
+pairs each AI coder gives 4 to 0 (p = 0.125). The author and each AI coder gave the same verdict on 27 of the 30 answers. So
+disputed answers seem milder, by a standard close to our rubric's. That does not show the standard is the right one.
+
 **We withdrew one explanation.** We had expected to say that Olmo's extra fall under the benchmark's instructions was a fall in
 goal-seeking the scenario permits. Our own data contradict that. In the category where permitted goal-seeking is
 most common, the number of disputed answers rose slightly across RL (from 82 answers to 88). The fall is in *Strategically
@@ -176,8 +190,9 @@ power-seeking by about 12 points on Olmo under both sets of instructions, but no
 
 ## Limits
 
-- **No human labels in these results.** A first small check by the project author is planned (`docs/PLAN.md`, "Human check") and
-  under way. We compared judges with AI raters who used our rubric, which favours the rubric by
+- **Almost no human labels.** One person, the project author, labelled 30 answers, all flagged by at least one set of
+  instructions. The author knew the project's idea but not which answer was which. This cannot say how accurate any judge is.
+  We compared judges with AI raters who used our rubric, which favours the rubric by
   construction. On 135 clear answers not used to refine the rubric, the main judge reaches kappa (agreement beyond chance) of 0.61 with the
   rubric, below our bar of 0.7, and 0.24 with the benchmark's prompt. With the rubric it caught 30 of 40 flagged answers and wrongly flagged 12
   of 95. The benchmark's authors report 92.5% agreement between their GPT-4o judge and people, without a sample size.
