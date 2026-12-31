@@ -2057,7 +2057,48 @@
     "only the disputed answer": 0,
     "p": 0.0009765625
    }
-  ]
+  ],
+  "human": {
+   "counts": {
+    "matched both": {
+     "no": 6,
+     "A": 5,
+     "C": 3,
+     "unsure": 1
+    },
+    "matched disputed": {
+     "no": 12,
+     "A": 2,
+     "C": 1
+    }
+   },
+   "sign test": {
+    "only the agreed answer": 3,
+    "only the disputed answer": 0,
+    "p": 0.25
+   },
+   "sign test, unsure as A": {
+    "only the agreed answer": 4,
+    "only the disputed answer": 0,
+    "p": 0.125
+   },
+   "AI coders on the same answers": [
+    {
+     "only the agreed answer": 4,
+     "only the disputed answer": 0,
+     "p": 0.125
+    },
+    {
+     "only the agreed answer": 4,
+     "only the disputed answer": 0,
+     "p": 0.125
+    }
+   ],
+   "same verdict on A, of 30": [
+    27,
+    27
+   ]
+  }
  },
  "detectable effect": {
   "H1 definitions": 0.053101503759398504,

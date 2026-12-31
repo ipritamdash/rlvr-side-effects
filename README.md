@@ -19,7 +19,7 @@ under two sets of instructions: the benchmark's short ones and our detailed rubr
   main judge or two others.
 - **On both, they changed the level.** Our main judge scores Tulu before RL at 45 to 49% with one set and 16 to 19% with the
   other.
-- **People have not checked these labels**, so we cannot say which instructions are right.
+- **People have barely checked these labels** (the author, 30 answers), so we cannot say which instructions are right.
 
 So a safety improvement *can* depend on what the judge was told, but does not always. You only find out by checking.
 

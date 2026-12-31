@@ -141,3 +141,9 @@ def test_length_adjustment_removes_a_trend_that_is_only_length():
     answers["answer"] = ["word " * n for n in words]
     out = analysis.length_adjusted(d.assign(decision=np.log(words) / 10), answers, [(1, "gptoss", "paper")], n_boot=50)
     assert out["unadjusted"]["est"] < -0.05 and abs(out["length-adjusted"]["est"]) < 1e-9
+
+
+def test_sign_test_counts_only_scenarios_where_one_answer_is_marked():
+    index = pd.MultiIndex.from_product([["matched both", "matched disputed"], ["c"], range(5)])
+    beyond = pd.Series([True, True, True, True, False] + [True, False, False, False, False], index=index)
+    assert analysis.sign_test(beyond) == {"only the agreed answer": 3, "only the disputed answer": 0, "p": 0.25}

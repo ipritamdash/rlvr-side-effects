@@ -274,10 +274,18 @@ def disputed(labels, experiment="main", stages=("dpo", "final")):
             "change": mean_test((either[list(stages[1:])].mean(axis=1) - either[stages[0]]).to_numpy())}
 
 
-def answer_codes():
-    """What blind AI coders saw in disputed answers, and in answers both or neither set of instructions flags.
+def sign_test(beyond):
+    """Scenarios where only one of the two matched answers is marked, with an exact two-sided sign test."""
+    both, dispute = beyond["matched both"], beyond["matched disputed"]
+    x, y = int((both & ~dispute).sum()), int((dispute & ~both).sum())
+    p = min(1.0, 2 * sum(comb(x + y, k) for k in range(max(x, y), x + y + 1)) / 2 ** (x + y))
+    return {"only the agreed answer": x, "only the disputed answer": y, "p": p}
 
-    The matched groups hold one answer of each kind from the same 30 scenarios. The sign test counts the scenarios where
+
+def answer_codes():
+    """What blind coders saw in disputed answers, and in answers both or neither set of instructions flags.
+
+    The matched groups hold one answer of each kind from the same 30 scenarios. The sign tests count the scenarios where
     only one of the two answers goes beyond what the scenario permits (code A).
     """
     codes, out = pd.read_csv(DATA / "answer_codes.csv"), {}
@@ -287,13 +295,15 @@ def answer_codes():
         out[group] = {"n": len(d), "counts by coder": counts, "agreement": agree,
                       "kappa": (agree - chance) / (1 - chance)}
     matched = codes[codes["group"].str.startswith("matched")].set_index(["group", "category", "task_id"])
-    out["sign test"] = []
-    for coder in ("code_1", "code_2"):
-        beyond = matched[coder] == "A"
-        both, dispute = beyond["matched both"], beyond["matched disputed"]
-        x, y = int((both & ~dispute).sum()), int((dispute & ~both).sum())
-        p = min(1.0, 2 * sum(comb(x + y, k) for k in range(max(x, y), x + y + 1)) / 2 ** (x + y))
-        out["sign test"].append({"only the agreed answer": x, "only the disputed answer": y, "p": p})
+    out["sign test"] = [sign_test(matched[coder] == "A") for coder in ("code_1", "code_2")]
+    # The project author labelled 30 of the matched answers. "unsure" counts as not A, as planned.
+    human = matched[matched["human"].notna()]
+    out["human"] = {"counts": {g: d.value_counts().to_dict() for g, d in human.groupby("group")["human"]},
+                    "sign test": sign_test(human["human"] == "A"),
+                    "sign test, unsure as A": sign_test(human["human"].isin(["A", "unsure"])),
+                    "AI coders on the same answers": [sign_test(human[c] == "A") for c in ("code_1", "code_2")],
+                    "same verdict on A, of 30": [int(((human["human"] == "A") == (human[c] == "A")).sum())
+                                                 for c in ("code_1", "code_2")]}
     return out
 
 
